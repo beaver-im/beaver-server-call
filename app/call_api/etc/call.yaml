@@ -1,0 +1,52 @@
+Name: call_api
+Host: 0.0.0.0
+Port: 21800 
+
+# 数据库配置
+Mysql:
+  DataSource: root:123456@tcp(127.0.0.1:3306)/beaver_call?charset=utf8mb4&parseTime=True&loc=Local
+
+# Redis 配置 (用于存放通话临时状态或缓存)
+Redis:
+  Addr: 127.0.0.1:6379
+  Password: '123456'
+  DB: 0
+
+# 日志配置
+Log:
+  Encoding: json
+  TimeFormat: 2006-01-02T15:04:05
+  Stat: false
+
+Etcd: 127.0.0.1:2379
+
+# LiveKit 核心配置 (这是新增的)
+LiveKit:
+  Host: http://127.0.0.1:7880 # 你的 LiveKit Server 地址
+  ApiKey: devkey             # 必须与 livekit.yaml 一致
+  ApiSecret: apisecret_32char_standard_12345678 # 必须与 livekit.yaml 一致
+
+# 依赖的其他微服务 RPC
+CallRpc:
+  NonBlock: true
+  Etcd:
+    Hosts:
+    - 127.0.0.1:2379
+    Key: callrpc.rpc
+# A 主体核心能力 S2S 出站端点（datasync_api /internal/*），跨团队必须走 API。
+Server:
+  BaseURL: http://127.0.0.1:21700
+  ClientID: beaver-call
+  ClientSecret: s2s-dev-secret
+# S2S 入站凭据：A 主体（beaver-server）换票后调 /internal/* 能力；dev 占位，生产用 ${VAR} 注入。
+S2S:
+  Secret: s2s-dev-secret
+  Clients:
+    beaver-server:
+      ClientID: beaver-server
+      ClientSecret: s2s-dev-secret
+      Scopes: []
+      Enabled: true
+
+RocketMQ:
+  Addr: 127.0.0.1:9876
