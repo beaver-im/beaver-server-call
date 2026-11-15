@@ -23,9 +23,9 @@ package handler
 
 import (
 	"beaver/common/response"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/logic"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"

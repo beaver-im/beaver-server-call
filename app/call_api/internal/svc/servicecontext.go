@@ -22,18 +22,18 @@
 package svc
 
 import (
-	"github.com/wsrh8888/beaver-call/commonconfig"
+	"github.com/wsrh8888/beaver-server-call/commonconfig"
 
 	"beaver/common/zrpc_interceptor"
 	"beaver/core/coregorm"
 	"beaver/core/coreredis"
 	"beaver/core/corerocketmq"
 	"beaver/utils/beaverlog"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/config"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/call"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	"github.com/wsrh8888/beaver-call/middleware/jwt"
-	"github.com/wsrh8888/beaver-call/remote/server"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/config"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/call"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
+	"github.com/wsrh8888/beaver-server-call/middleware/jwt"
+	"github.com/wsrh8888/beaver-server-call/remote/server"
 
 	"github.com/go-redis/redis"
 	"github.com/zeromicro/go-zero/rest"

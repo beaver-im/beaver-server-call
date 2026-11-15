@@ -26,9 +26,9 @@ import (
 
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
-	"github.com/wsrh8888/beaver-call/app/call_models"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	"github.com/wsrh8888/beaver-server-call/app/call_models"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/internal/svc"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 )
 
 type GetParticipantsLogic struct {

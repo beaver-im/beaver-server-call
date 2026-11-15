@@ -30,12 +30,12 @@ import (
 	"beaver/common/wsEnum/wsTypeConst"
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
-	"github.com/wsrh8888/beaver-call/app/call_models"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	server "github.com/wsrh8888/beaver-call/remote/server"
-	servertype "github.com/wsrh8888/beaver-call/types/remote/server"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
+	"github.com/wsrh8888/beaver-server-call/app/call_models"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
+	server "github.com/wsrh8888/beaver-server-call/remote/server"
+	servertype "github.com/wsrh8888/beaver-server-call/types/remote/server"
 )
 
 type InviteMemberLogic struct {

@@ -26,10 +26,10 @@ import (
 	"fmt"
 
 	"beaver/utils/beaverlog"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/config"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/server"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/internal/config"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/internal/server"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/internal/svc"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"

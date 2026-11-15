@@ -22,8 +22,8 @@
 package config
 
 import (
-	"github.com/wsrh8888/beaver-call/commonconfig"
-	"github.com/wsrh8888/beaver-call/middleware/jwt"
+	"github.com/wsrh8888/beaver-server-call/commonconfig"
+	"github.com/wsrh8888/beaver-server-call/middleware/jwt"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
 )

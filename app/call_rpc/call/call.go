@@ -28,7 +28,7 @@ package call
 import (
 	"context"
 
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
