@@ -36,9 +36,7 @@ type Config struct {
 		Password string
 		Db       int
 	}
-	// Server A 主体（beaver-server）唯一入口：gateway_api 地址 + 本团队一套 S2S 凭据。
-	// 队内多进程、etcd、各业务端口都不在此登记；remote/server 只基于 ServerUrl 拼 /api/... 路径。
-	Server commonconfig.Server `json:",optional"`
-	// RemoteProxy 只登记其它团队（各自独立的产品整体）的入口，A 主体不在此登记。
+	// RemoteProxy 唯一出站注册表：Beaver 是 A 主体 gateway_api 唯一入口，其余为其它团队。
+	// 队内多进程、etcd、各业务端口都不在此登记；remote/server 只基于 BeaverUrl 拼 /api/... 路径。
 	RemoteProxy commonconfig.RemoteProxy `json:",optional"`
 }

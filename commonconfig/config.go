@@ -21,13 +21,13 @@
 
 // Package commonconfig 出站 S2S 端点注册表（仓级共享，五个仓内容完全一致）。
 //
-// A 主体（beaver-server）对外是一个整体：唯一入口是 gateway_api，本仓只配一个
-// Server.BaseURL + 一套 ClientID/ClientSecret。核心内部拆成多少个进程、各自监听
-// 什么端口、etcd 怎么注册，都是队内拓扑，不出现在本仓 yaml 里。业务能力只有一套
-// 正常 /api/... 契约，机器票 Bearer 由网关与业务面共同校验。
+// RemoteProxy 是唯一的出站注册表：A 主体（beaver-server 整体）登记为其中的 Beaver 项，
+// 唯一入口是 gateway_api；其它团队作为并列 peer 各登记一个入口。
+// 禁止再搞顶层独立出站块，也禁止把 A 主体按 account/message/relation/... 拆成多个
+// BaseURL —— 队内多进程、etcd、各业务端口都是 beaver-server 的内部拓扑，不出现在外仓 yaml 里。
 //
-// 其它团队各自是独立的产品整体，仍各配一个 BaseURL 与凭据，登记在 RemoteProxy，
-// 不与 A 主体混写。调用一律走对方正常 /api/... 契约，不经过任何 RPC 转 HTTP 的门面。
+// 业务能力只有一套正常 /api/... 契约，机器票 Bearer 由网关与业务面共同校验；
+// 一个调用方团队一套 ClientID/ClientSecret，变的只是路径而不是身份。
 //
 // 只存原值：不去空白、不削末尾斜杠，拼地址的规则由调用方自己保证（多一个斜杠就是 404）。
 package commonconfig
@@ -38,16 +38,6 @@ const (
 	// AuthInternalToken 静态 X-Internal-Token，仅 beaver-ai 的 py 智能体服务用。
 	AuthInternalToken = "internal_token"
 )
-
-// Server A 主体（beaver-server）的唯一对外入口：gateway_api 地址 + 本团队一套凭据。
-//
-// 一个调用方团队就是一个 client；跨 account/message/relation/... 变的只是 URL 路径，
-// 不是身份，所以凭据只在这里存一份，不按域复制。
-type Server struct {
-	BaseURL      string `json:",optional"`
-	ClientID     string `json:",optional"`
-	ClientSecret string `json:",optional"`
-}
 
 // Endpoint 出站被调方 S2S 端点项：域名 + 鉴权方式 + 凭据。
 //
@@ -67,49 +57,48 @@ type AgentEndpoint struct {
 	InternalToken string `json:",optional"`
 }
 
-// RemoteProxy 出站 S2S 端点注册表：只登记「其它团队」的产品入口。
+// RemoteProxy 出站 S2S 端点注册表：key 是对端「产品整体」，值是对方网关地址与凭据。
 //
-// A 主体不在这里登记——它只有 Server 一个入口，按域列端口会让队内拓扑泄漏成外仓配置。
-// 一个进程只跑一个服务，用不到的对端在 yaml 里留空即可（全部 optional），
-// 所以五个仓共用同一份类型，不会出现「A 仓有这个字段、B 仓没有」的漂移。
+// Beaver 是 A 主体（唯一入口 gateway_api），其余是其它团队的产品整体，二者并列登记，
+// 不再有顶层独立出站块。一个进程只跑一个服务，用不到的 peer 在 yaml 里留空即可
+// （全部 optional），所以五个仓共用同一份类型，不会出现「A 仓有这个字段、B 仓没有」的漂移。
 type RemoteProxy struct {
+	// Beaver A 主体 beaver-server 整体：唯一入口 gateway_api。
+	// 禁止把 account/message/relation/asset/notification/platform 拆成多个 BaseURL。
+	Beaver Endpoint `json:",optional"`
 	// ---- 其它团队 ----
 	// Ai AI 服务（beaver-ai）。
 	Ai Endpoint `json:",optional"`
 	// Open 开放平台（beaver-open）。
 	Open Endpoint `json:",optional"`
-	// Moment 动态服务（beaver-social）。
-	Moment Endpoint `json:",optional"`
-	// Circle 圈子服务（beaver-social）。
-	Circle Endpoint `json:",optional"`
+	// Social 社交服务（beaver-social）：圈子与动态同属一个产品整体，只有一个入口。
+	Social Endpoint `json:",optional"`
 	// Doc 在线文档服务（beaver-doc）。
 	Doc Endpoint `json:",optional"`
 	// Agent 智能体 py 服务（beaver-ai），静态 X-Internal-Token。
 	Agent AgentEndpoint `json:",optional"`
 }
 
-// 各对端服务域名，由 Load 从服务自己的 yaml 灌入；该服务用不到的对端保持空。
+// 各对端网关域名，由 Load 从服务自己的 yaml 灌入；该服务用不到的对端保持空。
 var (
-	// ServerUrl A 主体 gateway_api 唯一入口，remote/server 所有请求与换票都基于它。
-	ServerUrl string
+	// BeaverUrl A 主体 gateway_api 唯一入口，remote/server 所有请求与换票都基于它。
+	BeaverUrl string
 
 	AiUrl     string
 	OpenUrl   string
-	MomentUrl string
-	CircleUrl string
+	SocialUrl string
 	DocUrl    string
 	AgentUrl  string
 )
 
 // Load 由各服务 NewServiceContext 在装配依赖前调一次，把 yaml 里的域名存进本包。
 // 一个进程只跑一个服务，不存在多份 Load 交叉覆盖。
-func Load(s Server, p RemoteProxy) {
-	ServerUrl = s.BaseURL
+func Load(p RemoteProxy) {
+	BeaverUrl = p.Beaver.BaseURL
 
 	AiUrl = p.Ai.BaseURL
 	OpenUrl = p.Open.BaseURL
-	MomentUrl = p.Moment.BaseURL
-	CircleUrl = p.Circle.BaseURL
+	SocialUrl = p.Social.BaseURL
 	DocUrl = p.Doc.BaseURL
 	AgentUrl = p.Agent.BaseURL
 }

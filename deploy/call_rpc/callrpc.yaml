@@ -1,4 +1,4 @@
-Name: callrpc.rpc
+Name: call_rpc
 ListenOn: 0.0.0.0:31800
 Etcd:
   Hosts:
@@ -15,9 +15,13 @@ RedisConf:
   Password: '123456'
   DB: 0
 
-# A 主体（beaver-server）对外是一个整体：唯一入口 gateway_api，一套 S2S 凭据。
-# 队内拆进程 / etcd / 各业务端口不对外暴露，禁止在此配置按域直连地址。
-Server:
-  BaseURL: http://127.0.0.1:20800
-  ClientID: beaver-call
-  ClientSecret: s2s-dev-secret
+# RemoteProxy 是唯一的出站注册表：Beaver = A 主体 beaver-server 整体（唯一入口 gateway_api），
+# 其它团队各是独立的产品整体、并列登记；禁止把 A 主体按域拆成多个 BaseURL。
+# 本服务无其它团队出站需求：Ai/Open/Social/Doc/Agent 在 commonconfig.RemoteProxy
+# 中均为 optional，需要时在此补一段即可，不要另起顶层独立出站块。
+RemoteProxy:
+  Beaver:
+    BaseURL: http://127.0.0.1:20800
+    Auth: client_credentials
+    ClientID: beaver-call
+    ClientSecret: s2s-dev-secret

@@ -44,16 +44,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	mysqlDb := coregorm.InitGorm(c.Mysql.DataSource)
 	rdb := coreredis.InitRedis(c.RedisConf.Addr, c.RedisConf.Password, c.RedisConf.Db)
 
-	if c.Server.BaseURL == "" {
-		panic("call_rpc Server.BaseURL 未配置（调 A 主体核心能力的出站端点）")
+	if c.RemoteProxy.Beaver.BaseURL == "" {
+		panic("call_rpc RemoteProxy.Beaver.BaseURL 未配置（A 主体 gateway_api 唯一入口）")
 	}
 
 	// A 主体核心能力走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
 
 	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
 	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgentApp），svc 不持有任何客户端。
-	commonconfig.Load(c.Server, c.RemoteProxy)
-	server.Init(c.Server.ClientID, c.Server.ClientSecret)
+	commonconfig.Load(c.RemoteProxy)
+	server.Init(c.RemoteProxy.Beaver.ClientID, c.RemoteProxy.Beaver.ClientSecret)
 
 	return &ServiceContext{
 		Config: c,

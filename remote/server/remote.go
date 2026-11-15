@@ -12,8 +12,8 @@ import (
 
 // 本包唯一的出站通道：换票 + 带票发包，其余不碰（不重试、不聚合、不缓存业务结果）。
 //
-// 换票请求在 token.go 的 GetToken；业务方法与换票共用 commonconfig.ServerUrl
-// （gateway_api 唯一入口），调用行只补 /api/... 路径。
+// 换票请求在 token.go 的 GetToken；业务方法与换票共用 commonconfig.BeaverUrl
+// （= RemoteProxy.Beaver.BaseURL，Beaver 网关 gateway_api 唯一入口），调用行只补 /api/... 路径。
 
 const (
 	// tokenTTL 对端没给 expires_in 时的兜底有效期。
@@ -25,7 +25,7 @@ const (
 // Post 发一次 POST 的 JSON 请求，返回值是信封 result 解成的 Res。
 func Post[Res, Req any](ctx context.Context, endpoint string, header http.Header, body Req) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：A 主体端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
 	}
 	h, err := client.authHeader(ctx, header)
 	if err != nil {
@@ -37,7 +37,7 @@ func Post[Res, Req any](ctx context.Context, endpoint string, header http.Header
 // Get 发一次 GET，q 为 nil 表示不带查询串。
 func Get[Res any](ctx context.Context, endpoint string, header http.Header, q url.Values) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：A 主体端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
 	}
 	h, err := client.authHeader(ctx, header)
 	if err != nil {
@@ -52,7 +52,7 @@ func Get[Res any](ctx context.Context, endpoint string, header http.Header, q ur
 // Delete 发一次 DELETE：go-zero 的 delete 路由同样从 body 取参数。
 func Delete[Res, Req any](ctx context.Context, endpoint string, header http.Header, body Req) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：A 主体端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
 	}
 	h, err := client.authHeader(ctx, header)
 	if err != nil {
