@@ -30,6 +30,10 @@ import (
 
 type Config struct {
 	rest.RestConf
+	Auth struct {
+		AccessSecret string
+		AccessExpire int
+	}
 	Mysql struct {
 		DataSource string
 	}

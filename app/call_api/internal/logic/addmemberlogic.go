@@ -22,6 +22,7 @@
 package logic
 
 import (
+	"beaver/common/identity"
 	"context"
 	"errors"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"beaver/common/wsEnum/wsTypeConst"
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
+
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
@@ -64,7 +66,7 @@ func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.Add
 	// 2. 更新/加入状态为已接听 (joined)
 	_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
 		RoomId: req.RoomID,
-		UserId: req.UserID,
+		UserId: identity.UserID(l.ctx),
 		Status: 2, // 2-已接听/joined
 	})
 	if err != nil {
@@ -73,7 +75,7 @@ func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.Add
 
 	// [核心修复] 给所有人发送接听信令 (包括自己的其他设备同步)
 	for _, pid := range session.ParticipantIds {
-		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, session.ConversationId)
+		go l.sendAcceptSignal(identity.UserID(l.ctx), pid, req.RoomID, session.ConversationId)
 	}
 
 	// 3. 生成令牌
@@ -82,7 +84,7 @@ func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.Add
 		RoomJoin: true,
 		Room:     req.RoomID,
 	}
-	at.AddGrant(grant).SetIdentity(req.UserID).SetValidFor(time.Hour)
+	at.AddGrant(grant).SetIdentity(identity.UserID(l.ctx)).SetValidFor(time.Hour)
 	token, err := at.ToJWT()
 	if err != nil {
 		return nil, err
@@ -91,7 +93,7 @@ func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.Add
 	l.logger.Info(model.LogMsg{
 		Text: "加入通话成功",
 		Data: map[string]interface{}{
-			"userId": req.UserID,
+			"userId": identity.UserID(l.ctx),
 			"roomId": req.RoomID,
 		},
 	})

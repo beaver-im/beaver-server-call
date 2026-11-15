@@ -22,6 +22,7 @@
 package logic
 
 import (
+	"beaver/common/identity"
 	"context"
 	"errors"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"beaver/common/wsEnum/wsTypeConst"
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
+
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
@@ -63,7 +65,7 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 
 	isParticipant := false
 	for _, pid := range session.ParticipantIds {
-		if pid == req.UserID {
+		if pid == identity.UserID(l.ctx) {
 			isParticipant = true
 			break
 		}
@@ -82,7 +84,7 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	// 2. 更新状态为已接听
 	_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
 		RoomId: req.RoomID,
-		UserId: req.UserID,
+		UserId: identity.UserID(l.ctx),
 		Status: 2, // 2-已接听
 	})
 	if err != nil {
@@ -90,14 +92,14 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	}
 
 	// 3. 生成令牌
-	token, err := l.generateToken(req.UserID, req.RoomID)
+	token, err := l.generateToken(identity.UserID(l.ctx), req.RoomID)
 	if err != nil {
 		return nil, err
 	}
 
 	// 4. [核心修复] 发送信令告知所有参与者有人接听 (同步多端状态并更新其他人的成员列表)
 	for _, pid := range session.ParticipantIds {
-		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, session.ConversationId)
+		go l.sendAcceptSignal(identity.UserID(l.ctx), pid, req.RoomID, session.ConversationId)
 	}
 
 	// 5. 获取全量成员列表快照 (包含呼叫中、已加入、已拒绝等)
@@ -117,7 +119,7 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	l.logger.Info(model.LogMsg{
 		Text: "接听通话成功",
 		Data: map[string]interface{}{
-			"userId": req.UserID,
+			"userId": identity.UserID(l.ctx),
 			"roomId": req.RoomID,
 		},
 	})

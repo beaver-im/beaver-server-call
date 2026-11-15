@@ -16,7 +16,6 @@ type Participant {
 // 1. 发起通话接口 (由拨打方调用)
 type (
 	StartCallReq {
-		UserID         string `header:"Beaver-User-Id"` // 网关透传的用户ID，string类型
 		CallType       int8   `json:"callType"` // 通话类型：1-私聊, 2-群聊
 		CallMode       int8   `json:"callMode"` // 初始通话模式：1-语音起手, 2-视频起手
 		ConversationId string `json:"conversationId"` // 会话ID：带前缀的完整格式
@@ -32,7 +31,6 @@ type (
 // 2. 接听通话接口 (由接听方点击"接听"后调用，用于获取令牌)
 type (
 	GetCallTokenReq {
-		UserID string `header:"Beaver-User-Id"`
 		RoomID string `json:"roomId"`
 	}
 	GetCallTokenRes {
@@ -45,7 +43,6 @@ type (
 // 3. 挂断/拒绝通话接口
 type (
 	HangupCallReq {
-		UserID string `header:"Beaver-User-Id"`
 		RoomID string `json:"roomId"`
 	}
 	HangupCallRes  {}
@@ -54,7 +51,6 @@ type (
 // 4. 新增成员（仅群聊中途加入使用）
 type (
 	AddCallMemberReq {
-		UserID string `header:"Beaver-User-Id"`
 		RoomID string `json:"roomId"`
 	}
 	AddCallMemberRes {
@@ -66,7 +62,6 @@ type (
 // 6. 邀请成员通话
 type (
 	InviteCallMemberReq {
-		UserID    string   `header:"Beaver-User-Id"`
 		RoomID    string   `json:"roomId"`
 		TargetIds []string `json:"targetIds"`
 	}
@@ -76,7 +71,6 @@ type (
 // 5. 获取房间成员清单 (用于页面重载或状态校验)
 type (
 	GetCallParticipantsReq {
-		UserID string `header:"Beaver-User-Id"`
 		RoomID string `form:"roomId"`
 	}
 	GetCallParticipantsRes {
@@ -94,6 +88,9 @@ type (
 )
 
 // --- 服务接口定义 ---
+@server (
+	jwt: Auth
+)
 service call {
 	@doc "发起音视频通话"
 	@handler StartCall
@@ -118,7 +115,9 @@ service call {
 	@doc "群聊中邀请成员入场"
 	@handler InviteMember
 	post /api/call/v1/invite (InviteCallMemberReq) returns (InviteCallMemberRes)
+}
 
+service call {
 	@doc "LiveKit 服务器回调"
 	@handler LiveKitWebhook
 	post /api/call/v1/webhook (LiveKitWebhookReq) returns (LiveKitWebhookRes)
