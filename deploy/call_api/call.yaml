@@ -33,12 +33,13 @@ CallRpc:
     Hosts:
     - 127.0.0.1:2379
     Key: callrpc.rpc
-# A 主体核心能力 S2S 出站端点（datasync_api /internal/*），跨团队必须走 API。
+# A 主体（beaver-server）对外是一个整体：唯一入口 gateway_api，一套 S2S 凭据。
+# 队内拆进程 / etcd / 各业务端口不对外暴露，禁止在此配置按域直连地址。
 Server:
-  BaseURL: http://127.0.0.1:21700
+  BaseURL: http://127.0.0.1:20800
   ClientID: beaver-call
   ClientSecret: s2s-dev-secret
-# S2S 入站凭据：A 主体（beaver-server）换票后调 /internal/* 能力；dev 占位，生产用 ${VAR} 注入。
+
 S2S:
   Secret: s2s-dev-secret
   Clients:

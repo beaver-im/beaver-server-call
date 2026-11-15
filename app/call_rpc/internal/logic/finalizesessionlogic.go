@@ -25,12 +25,13 @@ import (
 	"context"
 	"time"
 
+	beaverlog "beaver/utils/beaverlog"
+	"beaver/utils/beaverlog/model"
 	"github.com/wsrh8888/beaver-call/app/call_models"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/svc"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	chat "beaver/app/message/message_rpc/types/chat_rpc"
-	beaverlog "beaver/utils/beaverlog"
-	"beaver/utils/beaverlog/model"
+	server "github.com/wsrh8888/beaver-call/remote/server"
+	servertype "github.com/wsrh8888/beaver-call/types/remote/server"
 
 	"github.com/google/uuid"
 )
@@ -89,14 +90,14 @@ func (l *FinalizeSessionLogic) FinalizeSession(in *call_rpc.FinalizeSessionReq) 
 
 	// 3. 发送聊天记录“状态补丁”消息 (基于 TargetMsgID 追加法)
 	// 使用 RoomID 作为锚点消息的 ID (因为我们在发起时将 MessageID 设置为了 RoomID)
-	_, _ = l.svcCtx.ChatRpc.SendMsg(l.ctx, &chat.SendMsgReq{
+	_, _ = server.SendMsg(l.ctx, nil, &servertype.SendMsgReq{
 		UserId:         session.CallerID,
 		ConversationId: session.ConversationID,
 		MessageId:      uuid.New().String(),
-		Msg: &chat.Msg{
+		Msg: &servertype.Msg{
 			Type:        9,              // CallMsg
 			TargetMsgId: session.RoomID, // 指向发起时的那条消息 (RoomID == Initial MessageID)
-			CallMsg: &chat.CallMsg{
+			CallMsg: &servertype.CallMsg{
 				RoomId:   session.RoomID,
 				CallType: int32(session.CallType),
 				Status:   2, // 2-已结束

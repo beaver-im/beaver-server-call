@@ -25,16 +25,17 @@ import (
 	"context"
 	"time"
 
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
-	"github.com/wsrh8888/beaver-call/app/call_models"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	accttypes "beaver/app/account/account_rpc/types"
 	mqwsconst "beaver/common/const/mqwsconst"
 	"beaver/common/wsEnum/wsCommandConst"
 	"beaver/common/wsEnum/wsTypeConst"
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
+	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
+	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
+	"github.com/wsrh8888/beaver-call/app/call_models"
+	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	server "github.com/wsrh8888/beaver-call/remote/server"
+	servertype "github.com/wsrh8888/beaver-call/types/remote/server"
 )
 
 type InviteMemberLogic struct {
@@ -64,13 +65,13 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 	}
 
 	// 2. 获取邀请者（发起人）信息
-	callerInfo, _ := l.svcCtx.UserRpc.UserInfo(l.ctx, &accttypes.UserInfoReq{UserID: req.UserID})
+	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: req.UserID})
 	var callerUserInfo map[string]string
-	if callerInfo != nil && callerInfo.GetUserInfo() != nil {
+	if callerInfo != nil && callerInfo.UserInfo != nil {
 		callerUserInfo = map[string]string{
 			"userId":   req.UserID,
-			"nickName": callerInfo.GetUserInfo().NickName,
-			"avatar":   callerInfo.GetUserInfo().Avatar,
+			"nickName": callerInfo.UserInfo.NickName,
+			"avatar":   callerInfo.UserInfo.Avatar,
 		}
 	}
 

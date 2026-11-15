@@ -24,11 +24,11 @@ package logic
 import (
 	"context"
 
+	beaverlog "beaver/utils/beaverlog"
+	"beaver/utils/beaverlog/model"
 	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	beaverlog "beaver/utils/beaverlog"
-	"beaver/utils/beaverlog/model"
 )
 
 type GetParticipantsLogic struct {

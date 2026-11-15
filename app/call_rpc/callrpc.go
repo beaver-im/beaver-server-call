@@ -25,11 +25,11 @@ import (
 	"flag"
 	"fmt"
 
+	"beaver/utils/beaverlog"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/config"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/server"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/svc"
 	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	"beaver/utils/beaverlog"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"

@@ -25,18 +25,18 @@ import (
 	"context"
 	"time"
 
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
-	"github.com/wsrh8888/beaver-call/app/call_models"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	"beaver/app/message/message_rpc/types/chat_rpc"
-	accttypes "beaver/app/account/account_rpc/types"
 	mqwsconst "beaver/common/const/mqwsconst"
 	"beaver/common/wsEnum/wsCommandConst"
 	"beaver/common/wsEnum/wsTypeConst"
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 	"beaver/utils/conversation"
+	"github.com/wsrh8888/beaver-call/app/call_api/internal/svc"
+	"github.com/wsrh8888/beaver-call/app/call_api/internal/types"
+	"github.com/wsrh8888/beaver-call/app/call_models"
+	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	server "github.com/wsrh8888/beaver-call/remote/server"
+	servertype "github.com/wsrh8888/beaver-call/types/remote/server"
 
 	"github.com/google/uuid"
 	"github.com/livekit/protocol/auth"
@@ -153,13 +153,13 @@ func (l *StartCallLogic) generateToken(userID, roomID string) (string, error) {
 
 func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID, messageID string, callType int8) {
 	// 1. 发送第一条“进行中”记录 (这就是我们的永久锚点)
-	_, _ = l.svcCtx.ChatRpc.SendMsg(context.Background(), &chat_rpc.SendMsgReq{
+	_, _ = server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
 		UserId:         callerID,
 		ConversationId: convID,
 		MessageId:      messageID,
-		Msg: &chat_rpc.Msg{
+		Msg: &servertype.Msg{
 			Type: 9, // 9: 音视频通话
-			CallMsg: &chat_rpc.CallMsg{
+			CallMsg: &servertype.CallMsg{
 				RoomId:   roomID,
 				CallType: int32(callType),
 				Status:   1, // 1: 进行中
@@ -171,12 +171,12 @@ func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID, messag
 func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID string, callType int8) {
 	// 1. 获取发起者基本信息用于被叫方显示
 	var callerUserInfo map[string]string
-	callerInfo, _ := l.svcCtx.UserRpc.UserInfo(l.ctx, &accttypes.UserInfoReq{UserID: callerID})
-	if callerInfo != nil && callerInfo.GetUserInfo() != nil {
+	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: callerID})
+	if callerInfo != nil && callerInfo.UserInfo != nil {
 		callerUserInfo = map[string]string{
 			"userId":   callerID,
-			"nickName": callerInfo.GetUserInfo().NickName,
-			"avatar":   callerInfo.GetUserInfo().Avatar,
+			"nickName": callerInfo.UserInfo.NickName,
+			"avatar":   callerInfo.UserInfo.Avatar,
 		}
 	}
 

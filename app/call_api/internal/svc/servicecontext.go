@@ -22,20 +22,18 @@
 package svc
 
 import (
-	"context"
+	"github.com/wsrh8888/beaver-call/commonconfig"
 
-	"github.com/wsrh8888/beaver-call/app/call_api/internal/config"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/call"
-	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
-	"github.com/wsrh8888/beaver-call/middleware/jwt"
-	"github.com/wsrh8888/beaver-call/remote/server"
-	"beaver/app/message/message_rpc/types/chat_rpc"
-	accttypes "beaver/app/account/account_rpc/types"
 	"beaver/common/zrpc_interceptor"
 	"beaver/core/coregorm"
 	"beaver/core/coreredis"
 	"beaver/core/corerocketmq"
 	"beaver/utils/beaverlog"
+	"github.com/wsrh8888/beaver-call/app/call_api/internal/config"
+	"github.com/wsrh8888/beaver-call/app/call_rpc/call"
+	"github.com/wsrh8888/beaver-call/app/call_rpc/types/call_rpc"
+	"github.com/wsrh8888/beaver-call/middleware/jwt"
+	"github.com/wsrh8888/beaver-call/remote/server"
 
 	"github.com/go-redis/redis"
 	"github.com/zeromicro/go-zero/rest"
@@ -43,24 +41,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// CoreUser A 主体用户能力（S2S）。
-type CoreUser interface {
-	UserInfo(ctx context.Context, in *accttypes.UserInfoReq) (*accttypes.UserInfoRes, error)
-}
-
-// CoreChat A 主体会话能力（S2S）。
-type CoreChat interface {
-	SendMsg(ctx context.Context, in *chat_rpc.SendMsgReq) (*chat_rpc.SendMsgRes, error)
-}
-
 type ServiceContext struct {
-	Config config.Config
-	DB     *gorm.DB
-	Redis  *redis.Client
-	// Server A 主体核心能力 S2S 出站客户端。
-	Server   *server.Client
-	UserRpc  CoreUser
-	ChatRpc  CoreChat
+	Config   config.Config
+	DB       *gorm.DB
+	Redis    *redis.Client
 	CallRpc  call_rpc.CallClient
 	RocketMQ *corerocketmq.Client
 	// InternalToken 内部编排面（/internal/*）的 S2S Bearer 验签闸门（受众 call:internal）。
@@ -85,15 +69,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 
 	// A 主体核心能力统一走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
-	core := server.New(c.Server)
+
+	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
+	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgentApp），svc 不持有任何客户端。
+	commonconfig.Load(c.Server, c.RemoteProxy)
+	server.Init(c.Server.ClientID, c.Server.ClientSecret)
 
 	return &ServiceContext{
 		Config:        c,
 		DB:            mysqlDb,
 		Redis:         rdb,
-		Server:        core,
-		UserRpc:       core,
-		ChatRpc:       core,
 		CallRpc:       call.NewCall(zrpc.MustNewClient(c.CallRpc, zrpc.WithUnaryClientInterceptor(zrpc_interceptor.ClientInfoInterceptor))),
 		RocketMQ:      mqClient,
 		InternalToken: jwt.NewS2S(c.S2S.Secret, "call:internal"),

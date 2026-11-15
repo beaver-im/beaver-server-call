@@ -22,37 +22,22 @@
 package svc
 
 import (
-	"context"
+	"github.com/wsrh8888/beaver-call/commonconfig"
 
-	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/config"
 	"beaver/core/coregorm"
 	"beaver/core/coreredis"
+	"github.com/wsrh8888/beaver-call/app/call_rpc/internal/config"
 
-	chat_rpc "beaver/app/message/message_rpc/types/chat_rpc"
-	accttypes "beaver/app/account/account_rpc/types"
 	"github.com/wsrh8888/beaver-call/remote/server"
 
 	"github.com/go-redis/redis"
 	"gorm.io/gorm"
 )
 
-// CoreChat A 主体会话能力（S2S）。
-type CoreChat interface {
-	SendMsg(ctx context.Context, in *chat_rpc.SendMsgReq) (*chat_rpc.SendMsgRes, error)
-}
-
-// CoreUser A 主体用户能力（S2S）。
-type CoreUser interface {
-	UserInfo(ctx context.Context, in *accttypes.UserInfoReq) (*accttypes.UserInfoRes, error)
-}
-
 type ServiceContext struct {
 	Config config.Config
 	DB     *gorm.DB
 	Redis  *redis.Client
-	// Server A 主体核心能力 S2S 出站客户端。
-	ChatRpc CoreChat
-	UserRpc CoreUser
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -64,13 +49,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 
 	// A 主体核心能力走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
-	core := server.New(c.Server)
+
+	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
+	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgentApp），svc 不持有任何客户端。
+	commonconfig.Load(c.Server, c.RemoteProxy)
+	server.Init(c.Server.ClientID, c.Server.ClientSecret)
 
 	return &ServiceContext{
-		Config:  c,
-		DB:      mysqlDb,
-		Redis:   rdb,
-		ChatRpc: core,
-		UserRpc: core,
+		Config: c,
+		DB:     mysqlDb,
+		Redis:  rdb,
 	}
 }
