@@ -25,12 +25,12 @@ import (
 	"context"
 	"time"
 
-	mqwsconst "beaver/common/const/mqwsconst"
-	"beaver/common/wsEnum/wsCommandConst"
-	"beaver/common/wsEnum/wsTypeConst"
-	beaverlog "beaver/utils/beaverlog"
-	"beaver/utils/beaverlog/model"
-	"beaver/utils/conversation"
+	mqwsconst "github.com/wsrh8888/beaver-server-call/common/const/mqwsconst"
+	"github.com/wsrh8888/beaver-server-call/common/wsEnum/wsCommandConst"
+	"github.com/wsrh8888/beaver-server-call/common/wsEnum/wsTypeConst"
+	beaverlog "github.com/wsrh8888/beaver-server-call/utils/beaverlog"
+	"github.com/wsrh8888/beaver-server-call/utils/beaverlog/model"
+	"github.com/wsrh8888/beaver-server-call/utils/conversation"
 
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"

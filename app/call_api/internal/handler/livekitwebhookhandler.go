@@ -27,7 +27,7 @@ import (
 	"io"
 	"net/http"
 
-	"beaver/common/response"
+	"github.com/wsrh8888/beaver-server-call/common/response"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
