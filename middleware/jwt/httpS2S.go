@@ -10,7 +10,7 @@ const bearerPrefix = "Bearer "
 // NewS2S 本团队 /internal/* 入站面的唯一 S2S 验签闸门。
 //
 // 口径（OAuth2 client_credentials + Bearer JWT）：
-//   - 调用方先在本服务的 /internal/token 入站端点用 client_id + client_secret 换 Bearer；
+//   - 调用方先在本服务的 标准机器面换票端点 入站端点用 client_id + client_secret 换 Bearer；
 //   - 本中间件只认 `Authorization: Bearer <token>`，用 S2S.Secret 验 HS256 签名 + 受众
 //   - 过期；不进网关、不对外、不接受终端用户票。
 //   - 验过才剥离外部传入的 X-Client-Id，按验签结论重建，把 Principal 注入 context。

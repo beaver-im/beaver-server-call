@@ -94,33 +94,33 @@ type (
 service call {
 	@doc "发起音视频通话"
 	@handler StartCall
-	post /api/call/v1/start (StartCallReq) returns (StartCallRes)
+	post /beaver-call/api/call/call/v1/start (StartCallReq) returns (StartCallRes)
 
 	@doc "接听通话并获取令牌"
 	@handler GetToken
-	post /api/call/v1/token (GetCallTokenReq) returns (GetCallTokenRes)
+	post /beaver-call/api/call/call/v1/token (GetCallTokenReq) returns (GetCallTokenRes)
 
 	@doc "挂断或拒绝通话"
 	@handler Hangup
-	post /api/call/v1/hangup (HangupCallReq) returns (HangupCallRes)
+	post /beaver-call/api/call/call/v1/hangup (HangupCallReq) returns (HangupCallRes)
 
 	@doc "群聊中途加入通话"
 	@handler AddMember
-	post /api/call/v1/add_member (AddCallMemberReq) returns (AddCallMemberRes)
+	post /beaver-call/api/call/call/v1/add_member (AddCallMemberReq) returns (AddCallMemberRes)
 
 	@doc "获取房间当前成员列表"
 	@handler GetParticipants
-	get /api/call/v1/participants (GetCallParticipantsReq) returns (GetCallParticipantsRes)
+	get /beaver-call/api/call/call/v1/participants (GetCallParticipantsReq) returns (GetCallParticipantsRes)
 
 	@doc "群聊中邀请成员入场"
 	@handler InviteMember
-	post /api/call/v1/invite (InviteCallMemberReq) returns (InviteCallMemberRes)
+	post /beaver-call/api/call/call/v1/invite (InviteCallMemberReq) returns (InviteCallMemberRes)
 }
 
 service call {
 	@doc "LiveKit 服务器回调"
 	@handler LiveKitWebhook
-	post /api/call/v1/webhook (LiveKitWebhookReq) returns (LiveKitWebhookRes)
+	post /beaver-call/api/call/webhook/v1/callback (LiveKitWebhookReq) returns (LiveKitWebhookRes)
 }
 
 // goctl api go -api call_api.api -dir . --home ../../../template
