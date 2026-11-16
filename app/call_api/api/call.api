@@ -1,7 +1,7 @@
 syntax = "v1"
 
 @server (
-	jwt: Auth
+	middleware: JwtS2s
 )
 service call {
 	@doc "发起音视频通话"

@@ -23,7 +23,7 @@ package config
 
 import (
 	"github.com/wsrh8888/beaver-server-call/commonconfig"
-	"github.com/wsrh8888/beaver-server-call/middleware/jwt"
+	"github.com/wsrh8888/beaver-server-call/utils/s2s"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
 )
@@ -59,6 +59,6 @@ type Config struct {
 	// S2S 入站凭据（被调方，也是凭据发放方），fail-closed。
 	S2S struct {
 		Secret  string                     `json:",optional"`
-		Clients map[string]jwt.ClientEntry `json:",optional"`
+		Clients map[string]s2s.ClientEntry `json:",optional"`
 	}
 }

@@ -22,7 +22,6 @@
 package logic
 
 import (
-	"beaver/common/identity"
 	"context"
 	"time"
 
@@ -65,12 +64,12 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 
 	// 2. 解析会话ID获取目标ID (使用工具类统一处理)
 	convID := req.ConversationId
-	targetID := conversation.GetTargetIDByConversation(convID, identity.UserID(l.ctx))
+	targetID := conversation.GetTargetIDByConversation(convID, req.UserID)
 
 	// 3. 调用 RPC 创建会话
 	_, err = l.svcCtx.CallRpc.CreateSession(l.ctx, &call_rpc.CreateSessionReq{
 		RoomId:         roomID,
-		CallerId:       identity.UserID(l.ctx),
+		CallerId:       req.UserID,
 		TargetId:       targetID,
 		CallType:       int32(req.CallType),
 		MessageId:      roomID, // 使用 roomID 作为锚点消息ID
@@ -81,17 +80,17 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 	}
 
 	// 4. 生成令牌
-	token, err := l.generateToken(identity.UserID(l.ctx), roomID)
+	token, err := l.generateToken(req.UserID, roomID)
 	if err != nil {
 		return nil, err
 	}
 
 	// 5. 同步发送第一条“进行中”聊天消息 (作为存证和后期状态补丁的锚点)
-	l.sendInitialCallMessage(identity.UserID(l.ctx), convID, roomID, roomID, req.CallType)
+	l.sendInitialCallMessage(req.UserID, convID, roomID, roomID, req.CallType)
 
 	// 6. 异步发送 WebSocket 实时弹窗信号 (仅私聊受邀方需要唤起界面；群聊由用户按需进入)
 	if req.CallType == 1 {
-		go l.sendInviteSignals(identity.UserID(l.ctx), targetID, convID, roomID, req.CallType)
+		go l.sendInviteSignals(req.UserID, targetID, convID, roomID, req.CallType)
 		// 开启超时处理定时器
 		l.startTimeoutTimer(roomID, targetID)
 	}
@@ -100,7 +99,7 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 		Text: "发起通话成功",
 		Data: map[string]interface{}{
 			"roomId":         roomID,
-			"userId":         identity.UserID(l.ctx),
+			"userId":         req.UserID,
 			"conversationId": convID,
 			"callType":       req.CallType,
 		},

@@ -22,7 +22,6 @@
 package logic
 
 import (
-	"beaver/common/identity"
 	"context"
 	"errors"
 
@@ -73,12 +72,12 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 	// 3. 更新当前参与者状态
 	_, _ = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
 		RoomId: req.RoomID,
-		UserId: identity.UserID(l.ctx),
+		UserId: req.UserID,
 		Status: status,
 	})
 
 	// 4. 判断是否需要结束整个会话 (私聊或发起者主动挂断)
-	if session.CallType == 1 || identity.UserID(l.ctx) == session.CallerId {
+	if session.CallType == 1 || req.UserID == session.CallerId {
 		_, _ = l.svcCtx.CallRpc.FinalizeSession(l.ctx, &call_rpc.FinalizeSessionReq{
 			RoomId: req.RoomID,
 			Status: 3, // 3-已结束
@@ -87,14 +86,14 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 
 	// 5. [核心修复] 发送信令告知所有人 (包括自己的其他设备同步)
 	for _, pid := range session.ParticipantIds {
-		go l.sendSignal(identity.UserID(l.ctx), pid, req.RoomID, session.ConversationId, signalType)
+		go l.sendSignal(req.UserID, pid, req.RoomID, session.ConversationId, signalType)
 	}
 
 	l.logger.Info(model.LogMsg{
 		Text: "通话挂断成功",
 		Data: map[string]interface{}{
 			"roomId": req.RoomID,
-			"userId": identity.UserID(l.ctx),
+			"userId": req.UserID,
 			"status": status,
 		},
 	})

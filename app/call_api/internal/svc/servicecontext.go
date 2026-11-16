@@ -30,9 +30,9 @@ import (
 	"beaver/core/corerocketmq"
 	"beaver/utils/beaverlog"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/config"
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/middleware"
 	"github.com/wsrh8888/beaver-server-call/app/call_rpc/call"
 	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
-	"github.com/wsrh8888/beaver-server-call/middleware/jwt"
 	"github.com/wsrh8888/beaver-server-call/remote/server"
 
 	"github.com/go-redis/redis"
@@ -46,9 +46,8 @@ type ServiceContext struct {
 	DB       *gorm.DB
 	Redis    *redis.Client
 	CallRpc  call_rpc.CallClient
+	JwtS2s rest.Middleware
 	RocketMQ *corerocketmq.Client
-	// InternalToken 内部编排面（/internal/*）的 S2S Bearer 验签闸门（受众 call:internal）。
-	InternalToken rest.Middleware
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -81,6 +80,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Redis:         rdb,
 		CallRpc:       call.NewCall(zrpc.MustNewClient(c.CallRpc, zrpc.WithUnaryClientInterceptor(zrpc_interceptor.ClientInfoInterceptor))),
 		RocketMQ:      mqClient,
-		InternalToken: jwt.NewS2S(c.S2S.Secret, "call:internal"),
+		JwtS2s:        middleware.NewJwtS2sMiddleware(c).Handle,
 	}
 }

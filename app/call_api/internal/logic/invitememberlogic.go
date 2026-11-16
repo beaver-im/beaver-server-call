@@ -22,7 +22,6 @@
 package logic
 
 import (
-	"beaver/common/identity"
 	"context"
 	"time"
 
@@ -67,11 +66,11 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 	}
 
 	// 2. 获取邀请者（发起人）信息
-	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: identity.UserID(l.ctx)})
+	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: req.UserID})
 	var callerUserInfo map[string]string
 	if callerInfo != nil && callerInfo.UserInfo != nil {
 		callerUserInfo = map[string]string{
-			"userId":   identity.UserID(l.ctx),
+			"userId":   req.UserID,
 			"nickName": callerInfo.UserInfo.NickName,
 			"avatar":   callerInfo.UserInfo.Avatar,
 		}
@@ -90,12 +89,12 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 		payload := map[string]interface{}{
 			"command":  wsCommandConst.CALL,
 			"type":     wsTypeConst.CallReceive,
-			"senderId": identity.UserID(l.ctx),
+			"senderId": req.UserID,
 			"targetId": targetID,
 			"body": map[string]interface{}{
 				"type":           call_models.SignalInvite,
 				"roomId":         req.RoomID,
-				"callerId":       identity.UserID(l.ctx),
+				"callerId":       req.UserID,
 				"callType":       session.CallType,
 				"callerUserInfo": callerUserInfo,
 				"timestamp":      time.Now().Unix(),
@@ -110,7 +109,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 				payload := map[string]interface{}{
 					"command":  wsCommandConst.CALL,
 					"type":     wsTypeConst.CallReceive,
-					"senderId": identity.UserID(l.ctx),
+					"senderId": req.UserID,
 					"targetId": pid,
 					"body": map[string]interface{}{
 						"type":   call_models.SignalInvite,
@@ -132,7 +131,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 		Text: "邀请通话成员成功",
 		Data: map[string]interface{}{
 			"roomId":         req.RoomID,
-			"callerId":       identity.UserID(l.ctx),
+			"callerId":       req.UserID,
 			"targetIds":      req.TargetIds,
 			"conversationId": session.ConversationId,
 		},

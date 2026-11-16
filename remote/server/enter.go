@@ -22,7 +22,7 @@
 // Package server 本仓 → Beaver（RemoteProxy.Beaver：A 主体 beaver-server 整体，唯一入口 gateway_api）的 S2S 出站客户端。
 //
 // 团队之间不互通：本仓不直连 Beaver 内部的 etcd、不 import 它的 pb，统一走
-// RemoteProxy.Beaver 登记的 gateway_api 正常 /api/... 契约（client_credentials 换票 + Bearer），不经过任何编排门面。
+// RemoteProxy.Beaver 登记的 gateway_api 六段 /beaver/api/{service}/machine/v1/{action} 契约（client_credentials 换票 + Bearer），不经过任何编排门面。
 //
 // 结构对齐 beaver-server/remote/<模块>：
 //   - enter.go         装配凭据（Init），持有本包唯一的 Client（token 缓存挂在这里）

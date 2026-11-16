@@ -1,20 +1,6 @@
-// Package jwt 服务间（S2S）机器票的鉴权，一个目录装齐「判定 + 接线」。
-//
-// 目录按「一件事」建，文件按层次分（与 middleware/track 的 httpTrack/rpcTrack 同一约定）：
-//   - s2s.go         机器票（OAuth2 client_credentials，HS256）的签发 / 验签，纯密码学；
-//   - httpS2S.go     机器票的 HTTP 闸门（读 Authorization 头、写 401、重建 X-Client-Id）。
-//
-// 网关签出的终端用户身份断言（ES256）本包当前不实现：本仓各面只校验机器票，
-// 没有接线。将来哪个面要验断言，在本目录加 assertion.go（按 cloud 侧同名的签发格式反解），
-// 需要 HTTP 接线再加 httpAssertion.go，不必另开顶层目录。
-//
-// 也不提供任何「网关跳令牌」闸门：网关只做转发，不往上游注入任何凭证，
-// 因此没有可校验的「这一跳从网关来」。各面的身份只由业务凭证（app 钥匙 / 短票 / 回调 token）
-// 或机器票决定。
-//
-// 出站换票（拿 client_id/secret 去对端 /token 换 Bearer 并缓存）不在本包，
-// 在 remote 包 —— 它是调用方的连接状态，不是鉴权判定。
-package jwt
+// Package s2s 机器票（OAuth2 client_credentials，HS256）的纯逻辑：签发 / 验签 / 调用方凭据校验 / Principal context。
+// 不依赖 http.Handler；HTTP 中间件接线在 middleware/jwt/jwtS2s.go。
+package s2s
 
 import (
 	"context"
