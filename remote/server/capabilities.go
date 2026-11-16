@@ -34,31 +34,31 @@ import (
 )
 
 func UserListInfo(ctx context.Context, header http.Header, in *servertype.UserListInfoReq) (*servertype.UserListInfoRes, error) {
-	return Post[servertype.UserListInfoRes](ctx, commonconfig.BeaverUrl+"/api/user/v1/list_info", header, in)
+	return Post[servertype.UserListInfoRes](ctx, commonconfig.BeaverUrl+"/beaver/api/user/machine/v1/list_info", header, in)
 }
 
 func InitializeConversation(ctx context.Context, header http.Header, in *servertype.InitializeConversationReq) (*servertype.InitializeConversationRes, error) {
-	return Post[servertype.InitializeConversationRes](ctx, commonconfig.BeaverUrl+"/api/chat/v1/initialize_conversation", header, in)
+	return Post[servertype.InitializeConversationRes](ctx, commonconfig.BeaverUrl+"/beaver/api/chat/machine/v1/initialize_conversation", header, in)
 }
 
 func SendNotificationMessage(ctx context.Context, header http.Header, in *servertype.SendNotificationMessageReq) (*servertype.SendNotificationMessageRes, error) {
-	return Post[servertype.SendNotificationMessageRes](ctx, commonconfig.BeaverUrl+"/api/chat/v1/send_notification_message", header, in)
+	return Post[servertype.SendNotificationMessageRes](ctx, commonconfig.BeaverUrl+"/beaver/api/chat/machine/v1/send_notification_message", header, in)
 }
 
 func PushEvent(ctx context.Context, header http.Header, in *servertype.PushEventReq) (*servertype.PushEventRes, error) {
-	return Post[servertype.PushEventRes](ctx, commonconfig.BeaverUrl+"/api/notification/v1/push_event", header, in)
+	return Post[servertype.PushEventRes](ctx, commonconfig.BeaverUrl+"/beaver/api/notification/machine/v1/push_event", header, in)
 }
 
 func GetFriendIds(ctx context.Context, header http.Header, in *servertype.GetFriendIdsRequest) (*servertype.GetFriendIdsResponse, error) {
-	return Post[servertype.GetFriendIdsResponse](ctx, commonconfig.BeaverUrl+"/api/friend/v1/ids", header, in)
+	return Post[servertype.GetFriendIdsResponse](ctx, commonconfig.BeaverUrl+"/beaver/api/friend/machine/v1/ids", header, in)
 }
 
 // UserInfo A 主体用户信息查询（通话发起人/被邀请人资料展示）。
 func UserInfo(ctx context.Context, header http.Header, in *servertype.UserInfoReq) (*servertype.UserInfoRes, error) {
-	return Post[servertype.UserInfoRes](ctx, commonconfig.BeaverUrl+"/api/user/v1/user_info", header, in)
+	return Post[servertype.UserInfoRes](ctx, commonconfig.BeaverUrl+"/beaver/api/user/profile/v1/user_info", header, in)
 }
 
 // SendMsg A 主体消息发送（通话挂断后往会话投递通话消息）。
 func SendMsg(ctx context.Context, header http.Header, in *servertype.SendMsgReq) (*servertype.SendMsgRes, error) {
-	return Post[servertype.SendMsgRes](ctx, commonconfig.BeaverUrl+"/api/chat/v1/send", header, in)
+	return Post[servertype.SendMsgRes](ctx, commonconfig.BeaverUrl+"/beaver/api/chat/machine/v1/send", header, in)
 }

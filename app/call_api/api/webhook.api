@@ -1,0 +1,7 @@
+syntax = "v1"
+
+service call {
+	@doc "LiveKit 服务器回调"
+	@handler LiveKitWebhook
+	post /beaver-call/api/call/webhook/v1/callback (LiveKitWebhookReq) returns (LiveKitWebhookRes)
+}

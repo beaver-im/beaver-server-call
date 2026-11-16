@@ -33,7 +33,7 @@ import (
 
 // GetToken 用 client_credentials 换一次出站机器票，返回 access_token 与有效期（秒，0 表示对端没给）。
 //
-// 换票走 Beaver 网关的正常路由 POST /api/auth/token（alias auth→account），
+// 换票走 Beaver 网关六段路由 POST /beaver/api/auth/token/v1/issue（account_api 声明），
 // 拿到的票受众是 core:api —— A 主体六个业务面（account/message/relation/asset/
 // notification/platform）共用，换一次打全部，所以票缓存挂在 remote/server 的 Client 上即可。
 func GetToken(ctx context.Context, clientID, clientSecret string) (string, int, error) {
@@ -43,7 +43,7 @@ func GetToken(ctx context.Context, clientID, clientSecret string) (string, int, 
 		"client_secret": clientSecret,
 	}
 
-	out, err := ajax.Post[remotetype.TokenResponse](ctx, commonconfig.BeaverUrl, "/api/auth/token", nil, body)
+	out, err := ajax.Post[remotetype.TokenResponse](ctx, commonconfig.BeaverUrl, "/beaver/api/auth/token/v1/issue", nil, body)
 	if err != nil {
 		return "", 0, fmt.Errorf("换票失败: %w", err)
 	}
