@@ -32,10 +32,10 @@ import (
 	"beaver/utils/beaverlog/model"
 	"beaver/utils/conversation"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 	server "github.com/wsrh8888/beaver-server-call/remote/server"
 	servertype "github.com/wsrh8888/beaver-server-call/types/remote/server"
 
@@ -66,14 +66,13 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 	convID := req.ConversationId
 	targetID := conversation.GetTargetIDByConversation(convID, req.UserID)
 
-	// 3. 调用 RPC 创建会话
-	_, err = l.svcCtx.CallRpc.CreateSession(l.ctx, &call_rpc.CreateSessionReq{
-		RoomId:         roomID,
-		CallerId:       req.UserID,
-		TargetId:       targetID,
+	// 3. 创建通话会话（本域业务，直接落库）
+	_, err = session.Create(l.ctx, l.svcCtx, session.CreateParams{
+		RoomID:         roomID,
+		CallerID:       req.UserID,
+		TargetID:       targetID,
 		CallType:       int32(req.CallType),
-		MessageId:      roomID, // 使用 roomID 作为锚点消息ID
-		ConversationId: convID,
+		ConversationID: convID,
 	})
 	if err != nil {
 		return nil, err
@@ -118,14 +117,14 @@ func (l *StartCallLogic) startTimeoutTimer(roomID, userID string) {
 	time.AfterFunc(30*time.Second, func() {
 		ctx := context.Background()
 		// 1. 确认用户当前状态
-		participants, err := l.svcCtx.CallRpc.GetParticipants(ctx, &call_rpc.GetParticipantsReq{RoomId: roomID})
+		participants, err := session.Participants(ctx, l.svcCtx, roomID)
 		if err != nil {
 			return
 		}
 
 		isStillCalling := false
-		for _, p := range participants.Participants {
-			if p.UserId == userID && p.Status == 1 { // 1 代表 Calling
+		for _, p := range participants {
+			if p.UserID == userID && p.Status == 1 { // 1 代表 Calling
 				isStillCalling = true
 				break
 			}
@@ -133,11 +132,7 @@ func (l *StartCallLogic) startTimeoutTimer(roomID, userID string) {
 
 		// 2. 如果依然是待接听状态，则变更为超时
 		if isStillCalling {
-			_, _ = l.svcCtx.CallRpc.UpdateParticipantStatus(ctx, &call_rpc.UpdateParticipantStatusReq{
-				RoomId: roomID,
-				UserId: userID,
-				Status: 4, // 4 代表 Timeout
-			})
+			_ = session.UpdateParticipantStatus(ctx, l.svcCtx, roomID, userID, 4)
 		}
 	})
 }

@@ -27,10 +27,10 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 
 	"github.com/livekit/protocol/livekit"
 )
@@ -69,32 +69,21 @@ func (l *LiveKitWebhookLogic) LiveKitWebhook(req *types.LiveKitWebhookReq) (resp
 	switch event.Event {
 	case "participant_joined":
 		if event.Participant != nil {
-			_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-				RoomId: event.Room.Name,
-				UserId: event.Participant.Identity,
-				Status: int32(call_models.ParticipantStatusJoined),
-			})
-			if err != nil {
+			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, event.Room.Name, event.Participant.Identity, int32(call_models.ParticipantStatusJoined)); err != nil {
 				l.logger.Error(model.LogMsg{Text: "更新参与者状态(加入)失败", Data: map[string]interface{}{"roomId": roomID, "userId": event.Participant.Identity, "err": err.Error()}})
 			}
 		}
 	case "participant_left":
 		if event.Participant != nil {
 			// 1. 更新当前人状态为已挂断/离开
-			_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-				RoomId: event.Room.Name,
-				UserId: event.Participant.Identity,
-				Status: int32(call_models.ParticipantStatusLeft),
-			})
-			if err != nil {
+			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, event.Room.Name, event.Participant.Identity, int32(call_models.ParticipantStatusLeft)); err != nil {
 				l.logger.Error(model.LogMsg{Text: "更新参与者状态(离开)失败", Data: map[string]interface{}{"roomId": roomID, "userId": event.Participant.Identity, "err": err.Error()}})
 			}
 
 			// 2. 检查房间是否已经没有“加入中”的活跃成员了 (掉线或主动退出)
-			pResp, pErr := l.svcCtx.CallRpc.GetParticipants(l.ctx, &call_rpc.GetParticipantsReq{RoomId: roomID})
-			if pErr == nil {
+			if snapshot, pErr := session.Participants(l.ctx, l.svcCtx, roomID); pErr == nil {
 				activeCount := 0
-				for _, p := range pResp.Participants {
+				for _, p := range snapshot {
 					if p.Status == int32(call_models.ParticipantStatusJoined) {
 						activeCount++
 					}
@@ -105,11 +94,7 @@ func (l *LiveKitWebhookLogic) LiveKitWebhook(req *types.LiveKitWebhookReq) (resp
 						Text: "通话房间无活跃成员",
 						Data: map[string]interface{}{"roomId": roomID},
 					})
-					// 标记通话结束
-					_, _ = l.svcCtx.CallRpc.FinalizeSession(l.ctx, &call_rpc.FinalizeSessionReq{
-						RoomId: roomID,
-						Status: int32(call_models.SessionStatusEnded),
-					})
+					_ = session.Finalize(l.ctx, l.svcCtx, roomID, 0, int32(call_models.SessionStatusEnded))
 				}
 			}
 		}
@@ -119,11 +104,7 @@ func (l *LiveKitWebhookLogic) LiveKitWebhook(req *types.LiveKitWebhookReq) (resp
 			duration = int32(event.CreatedAt - event.Room.CreationTime)
 		}
 
-		_, _ = l.svcCtx.CallRpc.FinalizeSession(l.ctx, &call_rpc.FinalizeSessionReq{
-			RoomId:   roomID,
-			Duration: duration,
-			Status:   int32(call_models.SessionStatusEnded),
-		})
+		_ = session.Finalize(l.ctx, l.svcCtx, roomID, duration, int32(call_models.SessionStatusEnded))
 	}
 
 	return &types.LiveKitWebhookRes{}, nil

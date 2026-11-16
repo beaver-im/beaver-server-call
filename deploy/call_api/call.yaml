@@ -30,12 +30,6 @@ LiveKit:
   ApiSecret: apisecret_32char_standard_12345678 # 必须与 livekit.yaml 一致
 
 # 依赖的其他微服务 RPC
-CallRpc:
-  NonBlock: true
-  Etcd:
-    Hosts:
-    - 127.0.0.1:2379
-    Key: callrpc.rpc
 # RemoteProxy 是唯一的出站注册表：Beaver = A 主体 beaver-server 整体（唯一入口 gateway_api），
 # 其它团队各是独立的产品整体、并列登记；禁止把 A 主体按域拆成多个 BaseURL。
 # 本服务无其它团队出站需求：Ai/Open/Social/Doc/Agent 在 commonconfig.RemoteProxy

@@ -24,29 +24,26 @@ package svc
 import (
 	"github.com/wsrh8888/beaver-server-call/commonconfig"
 
-	"beaver/common/zrpc_interceptor"
 	"beaver/core/coregorm"
 	"beaver/core/coreredis"
 	"beaver/core/corerocketmq"
 	"beaver/utils/beaverlog"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/config"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/middleware"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/call"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 	"github.com/wsrh8888/beaver-server-call/remote/server"
 
 	"github.com/go-redis/redis"
 	"github.com/zeromicro/go-zero/rest"
-	"github.com/zeromicro/go-zero/zrpc"
 	"gorm.io/gorm"
 )
 
+// ServiceContext 通话域唯一进程的上下文：HTTP 服务直接持有 DB / Redis / MQ，
+// 通话编排（原 call_rpc）已并入本进程，不再有 zrpc 客户端。
 type ServiceContext struct {
 	Config   config.Config
 	DB       *gorm.DB
 	Redis    *redis.Client
-	CallRpc  call_rpc.CallClient
-	JwtS2s rest.Middleware
+	JwtS2s   rest.Middleware
 	RocketMQ *corerocketmq.Client
 }
 
@@ -70,16 +67,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	// A 主体核心能力统一走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
 
 	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
-	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgentApp），svc 不持有任何客户端。
+	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgent），svc 不持有任何客户端。
 	commonconfig.Load(c.RemoteProxy)
 	server.Init(c.RemoteProxy.Beaver.ClientID, c.RemoteProxy.Beaver.ClientSecret)
 
 	return &ServiceContext{
-		Config:        c,
-		DB:            mysqlDb,
-		Redis:         rdb,
-		CallRpc:       call.NewCall(zrpc.MustNewClient(c.CallRpc, zrpc.WithUnaryClientInterceptor(zrpc_interceptor.ClientInfoInterceptor))),
-		RocketMQ:      mqClient,
-		JwtS2s:        middleware.NewJwtS2sMiddleware(c).Handle,
+		Config:   c,
+		DB:       mysqlDb,
+		Redis:    rdb,
+		RocketMQ: mqClient,
+		JwtS2s:   middleware.NewJwtS2sMiddleware(c).Handle,
 	}
 }

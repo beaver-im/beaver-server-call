@@ -27,9 +27,9 @@ import (
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 )
 
 type GetParticipantsLogic struct {
@@ -48,9 +48,7 @@ func NewGetParticipantsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *G
 }
 
 func (l *GetParticipantsLogic) GetParticipants(req *types.GetCallParticipantsReq) (resp *types.GetCallParticipantsRes, err error) {
-	rpcResp, err := l.svcCtx.CallRpc.GetParticipants(l.ctx, &call_rpc.GetParticipantsReq{
-		RoomId: req.RoomID,
-	})
+	rpcResp, err := session.Participants(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		l.logger.Error(model.LogMsg{
 			Text: "查询通话参与者列表失败",
@@ -59,10 +57,9 @@ func (l *GetParticipantsLogic) GetParticipants(req *types.GetCallParticipantsReq
 		return nil, err
 	}
 	participants := make([]types.Participant, 0)
-	for _, p := range rpcResp.Participants {
-
+	for _, p := range rpcResp {
 		participants = append(participants, types.Participant{
-			UserID: p.UserId,
+			UserID: p.UserID,
 			Status: p.Status,
 		})
 	}

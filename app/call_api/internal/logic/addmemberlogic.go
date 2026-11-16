@@ -32,10 +32,10 @@ import (
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 
 	"github.com/livekit/protocol/auth"
 )
@@ -57,24 +57,19 @@ func NewAddMemberLogic(ctx context.Context, svcCtx *svc.ServiceContext) *AddMemb
 
 func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.AddCallMemberRes, err error) {
 	// 1. 校验会话
-	session, err := l.svcCtx.CallRpc.GetSession(l.ctx, &call_rpc.GetSessionReq{RoomId: req.RoomID})
+	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		return nil, errors.New("通话会话不存在")
 	}
 
 	// 2. 更新/加入状态为已接听 (joined)
-	_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-		RoomId: req.RoomID,
-		UserId: req.UserID,
-		Status: 2, // 2-已接听/joined
-	})
-	if err != nil {
+	if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, 2); err != nil {
 		return nil, err
 	}
 
 	// [核心修复] 给所有人发送接听信令 (包括自己的其他设备同步)
-	for _, pid := range session.ParticipantIds {
-		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, session.ConversationId)
+	for _, pid := range sess.ParticipantIDs {
+		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, sess.ConversationID)
 	}
 
 	// 3. 生成令牌

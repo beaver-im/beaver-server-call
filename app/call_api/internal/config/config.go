@@ -25,7 +25,6 @@ import (
 	"github.com/wsrh8888/beaver-server-call/commonconfig"
 	"github.com/wsrh8888/beaver-server-call/utils/s2s"
 	"github.com/zeromicro/go-zero/rest"
-	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type Config struct {
@@ -51,8 +50,6 @@ type Config struct {
 	RocketMQ struct {
 		Addr string
 	}
-	// CallRpc 同团队仓内 gRPC（call_api -> call_rpc），允许走 etcd。
-	CallRpc zrpc.RpcClientConf
 	// RemoteProxy 唯一出站注册表：Beaver 是 A 主体 gateway_api 唯一入口，其余为其它团队。
 	// 队内多进程、etcd、各业务端口都不在此登记；remote/server 只基于 BeaverUrl 拼 /api/... 路径。
 	RemoteProxy commonconfig.RemoteProxy `json:",optional"`

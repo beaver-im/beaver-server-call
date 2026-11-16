@@ -31,10 +31,10 @@ import (
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 	server "github.com/wsrh8888/beaver-server-call/remote/server"
 	servertype "github.com/wsrh8888/beaver-server-call/types/remote/server"
 )
@@ -56,7 +56,7 @@ func NewInviteMemberLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Invi
 
 func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *types.InviteCallMemberRes, err error) {
 	// 1. 获取会话信息 (主要为了拿到 ConversationID 和 CallType)
-	session, err := l.svcCtx.CallRpc.GetSession(l.ctx, &call_rpc.GetSessionReq{RoomId: req.RoomID})
+	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		l.logger.Error(model.LogMsg{
 			Text: "获取通话会话失败",
@@ -79,11 +79,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 	// 3. 依次登记状态并发送信令
 	for _, targetID := range req.TargetIds {
 		// 登记为待接听状态
-		_, _ = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-			RoomId: req.RoomID,
-			UserId: targetID,
-			Status: 1, // 1-待接听 (ParticipantStatusCalling)
-		})
+		_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, targetID, 1)
 
 		// 通过 RocketMQ 异步发送 WebSocket RTC_INVITE 信令给受邀方 (告知来电)
 		payload := map[string]interface{}{
@@ -95,16 +91,16 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 				"type":           call_models.SignalInvite,
 				"roomId":         req.RoomID,
 				"callerId":       req.UserID,
-				"callType":       session.CallType,
+				"callType":       sess.CallType,
 				"callerUserInfo": callerUserInfo,
 				"timestamp":      time.Now().Unix(),
 			},
-			"conversationId": session.ConversationId,
+			"conversationId": sess.ConversationID,
 		}
 		l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
 
 		// 4. [核心修复] 通知房间里的所有人：有新成员正在被呼叫中 (包括自己的其他设备同步)
-		for _, pid := range session.ParticipantIds {
+		for _, pid := range sess.ParticipantIDs {
 			if pid != targetID {
 				payload := map[string]interface{}{
 					"command":  wsCommandConst.CALL,
@@ -117,7 +113,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 						"roomId": req.RoomID,
 						"status": 1,
 					},
-					"conversationId": session.ConversationId,
+					"conversationId": sess.ConversationID,
 				}
 				l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
 			}
@@ -133,7 +129,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 			"roomId":         req.RoomID,
 			"callerId":       req.UserID,
 			"targetIds":      req.TargetIds,
-			"conversationId": session.ConversationId,
+			"conversationId": sess.ConversationID,
 		},
 	})
 
@@ -147,14 +143,14 @@ func (l *InviteMemberLogic) startTimeoutTimer(roomID, userID string) {
 		ctx := context.Background()
 
 		// 1. 确认用户当前状态
-		participants, err := l.svcCtx.CallRpc.GetParticipants(ctx, &call_rpc.GetParticipantsReq{RoomId: roomID})
+		participants, err := session.Participants(ctx, l.svcCtx, roomID)
 		if err != nil {
 			return
 		}
 
 		isStillCalling := false
-		for _, p := range participants.Participants {
-			if p.UserId == userID && p.Status == 1 { // 1 代表 Calling
+		for _, p := range participants {
+			if p.UserID == userID && p.Status == 1 { // 1 代表 Calling
 				isStillCalling = true
 				break
 			}
@@ -162,11 +158,7 @@ func (l *InviteMemberLogic) startTimeoutTimer(roomID, userID string) {
 
 		// 2. 如果依然是待接听状态，则变更为超时
 		if isStillCalling {
-			_, _ = l.svcCtx.CallRpc.UpdateParticipantStatus(ctx, &call_rpc.UpdateParticipantStatusReq{
-				RoomId: roomID,
-				UserId: userID,
-				Status: 4, // 4 代表 Timeout
-			})
+			_ = session.UpdateParticipantStatus(ctx, l.svcCtx, roomID, userID, 4)
 		}
 	})
 }

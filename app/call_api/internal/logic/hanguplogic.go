@@ -31,10 +31,10 @@ import (
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 )
 
 type HangupLogic struct {
@@ -54,7 +54,7 @@ func NewHangupLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HangupLogi
 
 func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRes, err error) {
 	// 1. 获取会话信息
-	session, err := l.svcCtx.CallRpc.GetSession(l.ctx, &call_rpc.GetSessionReq{RoomId: req.RoomID})
+	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		return nil, errors.New("通话会话不存在")
 	}
@@ -63,30 +63,23 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 	status := int32(5) // 默认挂断 (Left)
 	signalType := call_models.SignalHangup
 
-	if session.CallType == 2 {
+	if sess.CallType == 2 {
 		// 群聊：统一视为拒绝/退出，不结束会话
 		status = 3 // 拒绝 (Rejected)
 		signalType = call_models.SignalReject
 	}
 
 	// 3. 更新当前参与者状态
-	_, _ = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-		RoomId: req.RoomID,
-		UserId: req.UserID,
-		Status: status,
-	})
+	_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, status)
 
 	// 4. 判断是否需要结束整个会话 (私聊或发起者主动挂断)
-	if session.CallType == 1 || req.UserID == session.CallerId {
-		_, _ = l.svcCtx.CallRpc.FinalizeSession(l.ctx, &call_rpc.FinalizeSessionReq{
-			RoomId: req.RoomID,
-			Status: 3, // 3-已结束
-		})
+	if sess.CallType == 1 || req.UserID == sess.CallerID {
+		_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, 0, 3)
 	}
 
 	// 5. [核心修复] 发送信令告知所有人 (包括自己的其他设备同步)
-	for _, pid := range session.ParticipantIds {
-		go l.sendSignal(req.UserID, pid, req.RoomID, session.ConversationId, signalType)
+	for _, pid := range sess.ParticipantIDs {
+		go l.sendSignal(req.UserID, pid, req.RoomID, sess.ConversationID, signalType)
 	}
 
 	l.logger.Info(model.LogMsg{

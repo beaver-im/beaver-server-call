@@ -173,4 +173,4 @@ require (
 
 require beaver v0.0.0
 
-replace beaver => ../../beaver-server
+replace beaver => ../beaver-server

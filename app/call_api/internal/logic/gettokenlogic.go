@@ -32,10 +32,10 @@ import (
 	beaverlog "beaver/utils/beaverlog"
 	"beaver/utils/beaverlog/model"
 
+	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic/session"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/types"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
-	"github.com/wsrh8888/beaver-server-call/app/call_rpc/types/call_rpc"
 
 	"github.com/livekit/protocol/auth"
 )
@@ -57,13 +57,13 @@ func NewGetTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetToken
 
 func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCallTokenRes, err error) {
 	// 1. 校验会话和参与者身份
-	session, err := l.svcCtx.CallRpc.GetSession(l.ctx, &call_rpc.GetSessionReq{RoomId: req.RoomID})
+	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		return nil, errors.New("通话会话不存在")
 	}
 
 	isParticipant := false
-	for _, pid := range session.ParticipantIds {
+	for _, pid := range sess.ParticipantIDs {
 		if pid == req.UserID {
 			isParticipant = true
 			break
@@ -71,8 +71,8 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	}
 
 	// 核心逻辑：如果是群聊 (Type 2)，允许群内其他成员主动加入，
-	// 即便他们不在初始参与者名单（ParticipantIds）中。
-	if !isParticipant && session.CallType == 2 {
+	// 即便他们不在初始参与者名单（ParticipantIDs）中。
+	if !isParticipant && sess.CallType == 2 {
 		isParticipant = true
 	}
 
@@ -81,12 +81,7 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	}
 
 	// 2. 更新状态为已接听
-	_, err = l.svcCtx.CallRpc.UpdateParticipantStatus(l.ctx, &call_rpc.UpdateParticipantStatusReq{
-		RoomId: req.RoomID,
-		UserId: req.UserID,
-		Status: 2, // 2-已接听
-	})
-	if err != nil {
+	if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, 2); err != nil {
 		return nil, err
 	}
 
@@ -97,19 +92,16 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 	}
 
 	// 4. [核心修复] 发送信令告知所有参与者有人接听 (同步多端状态并更新其他人的成员列表)
-	for _, pid := range session.ParticipantIds {
-		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, session.ConversationId)
+	for _, pid := range sess.ParticipantIDs {
+		go l.sendAcceptSignal(req.UserID, pid, req.RoomID, sess.ConversationID)
 	}
 
 	// 5. 获取全量成员列表快照 (包含呼叫中、已加入、已拒绝等)
 	participants := make([]types.Participant, 0)
-	rpcResp, pErr := l.svcCtx.CallRpc.GetParticipants(l.ctx, &call_rpc.GetParticipantsReq{
-		RoomId: req.RoomID,
-	})
-	if pErr == nil {
-		for _, p := range rpcResp.Participants {
+	if snapshot, pErr := session.Participants(l.ctx, l.svcCtx, req.RoomID); pErr == nil {
+		for _, p := range snapshot {
 			participants = append(participants, types.Participant{
-				UserID: p.UserId,
+				UserID: p.UserID,
 				Status: p.Status,
 			})
 		}
