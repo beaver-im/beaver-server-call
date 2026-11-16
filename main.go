@@ -31,7 +31,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/wsrh8888/beaver-server-call/pkg/core/coregorm"
+	"beaver/core/coregorm"
 	"github.com/wsrh8888/beaver-server-call/app/call_models"
 )
 

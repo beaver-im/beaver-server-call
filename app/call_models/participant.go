@@ -22,7 +22,7 @@
 package call_models
 
 import (
-	"github.com/wsrh8888/beaver-server-call/pkg/common/models"
+	"beaver/common/models"
 	"time"
 )
 
