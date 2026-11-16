@@ -24,10 +24,10 @@ package svc
 import (
 	"github.com/wsrh8888/beaver-server-call/commonconfig"
 
-	"beaver/core/coregorm"
-	"beaver/core/coreredis"
-	"beaver/core/corerocketmq"
-	"beaver/utils/beaverlog"
+	"github.com/wsrh8888/beaver-server-call/pkg/core/coregorm"
+	"github.com/wsrh8888/beaver-server-call/pkg/core/coreredis"
+	"github.com/wsrh8888/beaver-server-call/pkg/core/corerocketmq"
+	"github.com/wsrh8888/beaver-server-call/pkg/utils/beaverlog"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/config"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/middleware"
 	"github.com/wsrh8888/beaver-server-call/remote/server"

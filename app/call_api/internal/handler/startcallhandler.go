@@ -22,7 +22,7 @@
 package handler
 
 import (
-	"beaver/common/response"
+	"github.com/wsrh8888/beaver-server-call/pkg/common/response"
 	"errors"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/logic"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"

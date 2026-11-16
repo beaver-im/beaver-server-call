@@ -22,8 +22,8 @@
 package logic
 
 import (
-	beaverlog "beaver/utils/beaverlog"
-	"beaver/utils/beaverlog/model"
+	beaverlog "github.com/wsrh8888/beaver-server-call/pkg/utils/beaverlog"
+	"github.com/wsrh8888/beaver-server-call/pkg/utils/beaverlog/model"
 	"context"
 	"encoding/json"
 
