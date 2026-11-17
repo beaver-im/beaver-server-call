@@ -30,5 +30,5 @@ type GetFriendIdsRequest struct {
 }
 
 type GetFriendIdsResponse struct {
-	FriendIds []string `json:"friend_ids,omitempty"`
+	FriendIDs []string `json:"friendIds,omitempty"`
 }

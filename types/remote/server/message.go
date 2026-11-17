@@ -26,81 +26,81 @@
 package server
 
 type AudioFileMsg struct {
-	FileUrl  string `json:"file_url,omitempty"`
-	FileName string `json:"file_name,omitempty"`
+	FileUrl  string `json:"fileUrl,omitempty"`
+	FileName string `json:"fileName,omitempty"`
 	Duration int32  `json:"duration,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 }
 
 type CallMsg struct {
-	RoomId   string `json:"room_id,omitempty"`
-	CallType int32  `json:"call_type,omitempty"`
+	RoomID   string `json:"roomId,omitempty"`
+	CallType int32  `json:"callType,omitempty"`
 	Status   int32  `json:"status,omitempty"`
 	Duration int64  `json:"duration,omitempty"`
 }
 
 type CardMsg struct {
-	CardType    int32  `json:"card_type,omitempty"`
-	Id          string `json:"id,omitempty"`
-	ExpireAt    int64  `json:"expire_at,omitempty"`
-	InviteToken string `json:"invite_token,omitempty"`
+	CardType    int32  `json:"cardType,omitempty"`
+	ID          string `json:"id,omitempty"`
+	ExpireAt    int64  `json:"expireAt,omitempty"`
+	InviteToken string `json:"inviteToken,omitempty"`
 }
 
 type CloudDocMsg struct {
-	DocId    string `json:"doc_id,omitempty"`
-	DocType  int32  `json:"doc_type,omitempty"`
+	DocID    string `json:"docId,omitempty"`
+	DocType  int32  `json:"docType,omitempty"`
 	Title    string `json:"title,omitempty"`
-	OwnerId  string `json:"owner_id,omitempty"`
+	OwnerID  string `json:"ownerId,omitempty"`
 	Perm     int32  `json:"perm,omitempty"`
-	CoverUrl string `json:"cover_url,omitempty"`
+	CoverUrl string `json:"coverUrl,omitempty"`
 	Revision int64  `json:"revision,omitempty"`
 }
 
 type EmojiMsg struct {
-	FileUrl   string `json:"file_url,omitempty"`
-	EmojiId   string `json:"emoji_id,omitempty"`
-	PackageId string `json:"package_id,omitempty"`
+	FileUrl   string `json:"fileUrl,omitempty"`
+	EmojiID   string `json:"emojiId,omitempty"`
+	PackageID string `json:"packageId,omitempty"`
 	Width     int64  `json:"width,omitempty"`
 	Height    int64  `json:"height,omitempty"`
 }
 
 type FileMsg struct {
-	FileUrl   string `json:"file_url,omitempty"`
-	FileName  string `json:"file_name,omitempty"`
+	FileUrl   string `json:"fileUrl,omitempty"`
+	FileName  string `json:"fileName,omitempty"`
 	Size      int64  `json:"size,omitempty"`
-	MimeType  string `json:"mime_type,omitempty"`
+	MimeType  string `json:"mimeType,omitempty"`
 	Extension string `json:"extension,omitempty"`
-	OpenMode  int32  `json:"open_mode,omitempty"`
+	OpenMode  int32  `json:"openMode,omitempty"`
 }
 
 type ForwardMsg struct {
 	Title    string `json:"title,omitempty"`
-	RecordId string `json:"record_id,omitempty"`
+	RecordID string `json:"recordId,omitempty"`
 	Count    int32  `json:"count,omitempty"`
 }
 
 type ImageMsg struct {
-	FileUrl string `json:"file_url,omitempty"`
+	FileUrl string `json:"fileUrl,omitempty"`
 	Width   int32  `json:"width,omitempty"`
 	Height  int32  `json:"height,omitempty"`
 	Size    int64  `json:"size,omitempty"`
 }
 
 type InitializeConversationReq struct {
-	ConversationId string   `json:"conversation_id,omitempty"`
+	ConversationID string   `json:"conversationId,omitempty"`
 	Type           int32    `json:"type,omitempty"`
-	UserIds        []string `json:"user_ids,omitempty"`
+	UserIDs        []string `json:"userIds,omitempty"`
 }
 
 type InitializeConversationRes struct {
-	ConversationId string `json:"conversation_id,omitempty"`
+	ConversationID string `json:"conversationId,omitempty"`
 }
 
 type LinkMsg struct {
 	Url      string `json:"url,omitempty"`
 	Title    string `json:"title,omitempty"`
 	Desc     string `json:"desc,omitempty"`
-	ImageUrl string `json:"image_url,omitempty"`
+	ImageUrl string `json:"imageUrl,omitempty"`
 }
 
 type MarkdownMsg struct {
@@ -110,24 +110,24 @@ type MarkdownMsg struct {
 
 type Msg struct {
 	Type            uint32           `json:"type,omitempty"`
-	TargetMsgId     string           `json:"target_msg_id,omitempty"`
-	TextMsg         *TextMsg         `json:"text_msg,omitempty"`
-	ImageMsg        *ImageMsg        `json:"image_msg,omitempty"`
-	VideoMsg        *VideoMsg        `json:"video_msg,omitempty"`
-	FileMsg         *FileMsg         `json:"file_msg,omitempty"`
-	VoiceMsg        *VoiceMsg        `json:"voice_msg,omitempty"`
-	EmojiMsg        *EmojiMsg        `json:"emoji_msg,omitempty"`
-	NotificationMsg *NotificationMsg `json:"notification_msg,omitempty"`
-	AudioFileMsg    *AudioFileMsg    `json:"audio_file_msg,omitempty"`
-	CallMsg         *CallMsg         `json:"call_msg,omitempty"`
-	WithdrawMsg     *WithdrawMsg     `json:"withdraw_msg,omitempty"`
-	ReplyMsg        *ReplyMsg        `json:"reply_msg,omitempty"`
-	ForwardMsg      *ForwardMsg      `json:"forward_msg,omitempty"`
-	MarkdownMsg     *MarkdownMsg     `json:"markdown_msg,omitempty"`
-	LinkMsg         *LinkMsg         `json:"link_msg,omitempty"`
-	AtUserIds       []string         `json:"at_user_ids,omitempty"`
-	CloudDocMsg     *CloudDocMsg     `json:"cloud_doc_msg,omitempty"`
-	CardMsg         *CardMsg         `json:"card_msg,omitempty"`
+	TargetMsgID     string           `json:"targetMsgId,omitempty"`
+	TextMsg         *TextMsg         `json:"textMsg,omitempty"`
+	ImageMsg        *ImageMsg        `json:"imageMsg,omitempty"`
+	VideoMsg        *VideoMsg        `json:"videoMsg,omitempty"`
+	FileMsg         *FileMsg         `json:"fileMsg,omitempty"`
+	VoiceMsg        *VoiceMsg        `json:"voiceMsg,omitempty"`
+	EmojiMsg        *EmojiMsg        `json:"emojiMsg,omitempty"`
+	NotificationMsg *NotificationMsg `json:"notificationMsg,omitempty"`
+	AudioFileMsg    *AudioFileMsg    `json:"audioFileMsg,omitempty"`
+	CallMsg         *CallMsg         `json:"callMsg,omitempty"`
+	WithdrawMsg     *WithdrawMsg     `json:"withdrawMsg,omitempty"`
+	ReplyMsg        *ReplyMsg        `json:"replyMsg,omitempty"`
+	ForwardMsg      *ForwardMsg      `json:"forwardMsg,omitempty"`
+	MarkdownMsg     *MarkdownMsg     `json:"markdownMsg,omitempty"`
+	LinkMsg         *LinkMsg         `json:"linkMsg,omitempty"`
+	AtUserIDs       []string         `json:"atUserIds,omitempty"`
+	CloudDocMsg     *CloudDocMsg     `json:"cloudDocMsg,omitempty"`
+	CardMsg         *CardMsg         `json:"cardMsg,omitempty"`
 }
 
 type NotificationMsg struct {
@@ -136,49 +136,49 @@ type NotificationMsg struct {
 }
 
 type ReplyMsg struct {
-	OriginMsgId string `json:"origin_msg_id,omitempty"`
-	OriginMsg   *Msg   `json:"origin_msg,omitempty"`
-	ReplyMsg    *Msg   `json:"reply_msg,omitempty"`
+	OriginMsgID string `json:"originMsgId,omitempty"`
+	OriginMsg   *Msg   `json:"originMsg,omitempty"`
+	ReplyMsg    *Msg   `json:"replyMsg,omitempty"`
 }
 
 type SendMsgReq struct {
-	UserId         string `json:"user_id,omitempty"`
-	ConversationId string `json:"conversation_id,omitempty"`
-	MessageId      string `json:"message_id,omitempty"`
+	UserID         string `json:"userId,omitempty"`
+	ConversationID string `json:"conversationId,omitempty"`
+	MessageID      string `json:"messageId,omitempty"`
 	Msg            *Msg   `json:"msg,omitempty"`
-	DeviceId       string `json:"device_id,omitempty"`
+	DeviceID       string `json:"deviceId,omitempty"`
 }
 
 type SendMsgRes struct {
-	Id               uint32  `json:"id,omitempty"`
-	MessageId        string  `json:"message_id,omitempty"`
-	ConversationId   string  `json:"conversation_id,omitempty"`
+	ID               uint32  `json:"id,omitempty"`
+	MessageID        string  `json:"messageId,omitempty"`
+	ConversationID   string  `json:"conversationId,omitempty"`
 	Msg              *Msg    `json:"msg,omitempty"`
 	Sender           *Sender `json:"sender,omitempty"`
-	CreatedAt        string  `json:"created_at,omitempty"`
-	MsgPreview       string  `json:"msg_preview,omitempty"`
+	CreatedAt        string  `json:"createdAt,omitempty"`
+	MsgPreview       string  `json:"msgPreview,omitempty"`
 	Status           uint32  `json:"status,omitempty"`
 	Seq              int64   `json:"seq,omitempty"`
-	ConversationType uint32  `json:"conversation_type,omitempty"`
+	ConversationType uint32  `json:"conversationType,omitempty"`
 }
 
 type SendNotificationMessageReq struct {
-	ConversationId string   `json:"conversation_id,omitempty"`
-	MessageType    int32    `json:"message_type,omitempty"`
+	ConversationID string   `json:"conversationId,omitempty"`
+	MessageType    int32    `json:"messageType,omitempty"`
 	Content        string   `json:"content,omitempty"`
-	RelatedUserId  string   `json:"related_user_id,omitempty"`
-	ReadUserIds    []string `json:"read_user_ids,omitempty"`
+	RelatedUserID  string   `json:"relatedUserId,omitempty"`
+	ReadUserIDs    []string `json:"readUserIds,omitempty"`
 }
 
 type SendNotificationMessageRes struct {
-	MessageId string `json:"message_id,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
 }
 
 type Sender struct {
-	UserId   string `json:"user_id,omitempty"`
+	UserID   string `json:"userId,omitempty"`
 	Avatar   string `json:"avatar,omitempty"`
-	NickName string `json:"nick_name,omitempty"`
-	UserType int32  `json:"user_type,omitempty"`
+	NickName string `json:"nickName,omitempty"`
+	UserType int32  `json:"userType,omitempty"`
 }
 
 type TextMsg struct {
@@ -186,21 +186,21 @@ type TextMsg struct {
 }
 
 type VideoMsg struct {
-	FileUrl      string `json:"file_url,omitempty"`
+	FileUrl      string `json:"fileUrl,omitempty"`
 	Width        int32  `json:"width,omitempty"`
 	Height       int32  `json:"height,omitempty"`
 	Duration     int32  `json:"duration,omitempty"`
-	ThumbnailUrl string `json:"thumbnail_url,omitempty"`
+	ThumbnailUrl string `json:"thumbnailUrl,omitempty"`
 	Size         int64  `json:"size,omitempty"`
 }
 
 type VoiceMsg struct {
-	FileUrl  string `json:"file_url,omitempty"`
+	FileUrl  string `json:"fileUrl,omitempty"`
 	Duration int32  `json:"duration,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 }
 
 type WithdrawMsg struct {
-	OriginMsgId string `json:"origin_msg_id,omitempty"`
-	OriginMsg   *Msg   `json:"origin_msg,omitempty"`
+	OriginMsgID string `json:"originMsgId,omitempty"`
+	OriginMsg   *Msg   `json:"originMsg,omitempty"`
 }

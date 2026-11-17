@@ -26,17 +26,17 @@
 package server
 
 type PushEventReq struct {
-	EventType   string   `json:"event_type,omitempty"`
+	EventType   string   `json:"eventType,omitempty"`
 	Category    string   `json:"category,omitempty"`
-	FromUserId  string   `json:"from_user_id,omitempty"`
-	TargetId    string   `json:"target_id,omitempty"`
-	TargetType  string   `json:"target_type,omitempty"`
-	PayloadJson string   `json:"payload_json,omitempty"`
-	ToUserIds   []string `json:"to_user_ids,omitempty"`
-	DedupHash   string   `json:"dedup_hash,omitempty"`
+	FromUserID  string   `json:"fromUserId,omitempty"`
+	TargetID    string   `json:"targetId,omitempty"`
+	TargetType  string   `json:"targetType,omitempty"`
+	PayloadJSON string   `json:"payloadJson,omitempty"`
+	ToUserIDs   []string `json:"toUserIds,omitempty"`
+	DedupHash   string   `json:"dedupHash,omitempty"`
 }
 
 type PushEventRes struct {
-	EventId string `json:"event_id,omitempty"`
+	EventID string `json:"eventId,omitempty"`
 	Version int64  `json:"version,omitempty"`
 }

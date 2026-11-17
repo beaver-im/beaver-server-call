@@ -75,14 +75,14 @@ func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, du
 
 	// 发起时把 RoomID 同时当作锚点消息 ID，这里以 TargetMsgId 追加状态补丁。
 	_, _ = server.SendMsg(ctx, nil, &servertype.SendMsgReq{
-		UserId:         row.CallerID,
-		ConversationId: row.ConversationID,
-		MessageId:      uuid.New().String(),
+		UserID:         row.CallerID,
+		ConversationID: row.ConversationID,
+		MessageID:      uuid.New().String(),
 		Msg: &servertype.Msg{
 			Type:        9,
-			TargetMsgId: row.RoomID,
+			TargetMsgID: row.RoomID,
 			CallMsg: &servertype.CallMsg{
-				RoomId:   row.RoomID,
+				RoomID:   row.RoomID,
 				CallType: int32(row.CallType),
 				Status:   2,
 				Duration: int64(duration),

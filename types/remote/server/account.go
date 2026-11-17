@@ -26,8 +26,8 @@
 package server
 
 type UserInfo struct {
-	UserId    string `json:"user_id,omitempty"`
-	NickName  string `json:"nick_name,omitempty"`
+	UserID    string `json:"userId,omitempty"`
+	NickName  string `json:"nickName,omitempty"`
 	Avatar    string `json:"avatar,omitempty"`
 	Version   int64  `json:"version,omitempty"`
 	Email     string `json:"email,omitempty"`
@@ -35,24 +35,24 @@ type UserInfo struct {
 	Phone     string `json:"phone,omitempty"`
 	Status    int32  `json:"status,omitempty"`
 	Source    int32  `json:"source,omitempty"`
-	UserType  int32  `json:"user_type,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	UpdatedAt string `json:"updated_at,omitempty"`
+	UserType  int32  `json:"userType,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
 }
 
 type UserInfoReq struct {
-	UserID string `json:"userID,omitempty"`
+	UserID string `json:"userId,omitempty"`
 }
 
 type UserInfoRes struct {
-	UserInfo *UserInfo `json:"user_info,omitempty"`
+	UserInfo *UserInfo `json:"userInfo,omitempty"`
 }
 
 type UserListInfoReq struct {
-	UserIdList     []string `json:"user_id_list,omitempty"`
-	SinceTimestamp int64    `json:"since_timestamp,omitempty"`
+	UserIDList     []string `json:"userIdList,omitempty"`
+	SinceTimestamp int64    `json:"sinceTimestamp,omitempty"`
 }
 
 type UserListInfoRes struct {
-	UserInfo map[string]*UserInfo `json:"user_info,omitempty"`
+	UserInfo map[string]*UserInfo `json:"userInfo,omitempty"`
 }

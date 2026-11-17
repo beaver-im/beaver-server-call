@@ -150,13 +150,13 @@ func (l *StartCallLogic) generateToken(userID, roomID string) (string, error) {
 func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID, messageID string, callType int8) {
 	// 1. 发送第一条“进行中”记录 (这就是我们的永久锚点)
 	_, _ = server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
-		UserId:         callerID,
-		ConversationId: convID,
-		MessageId:      messageID,
+		UserID:         callerID,
+		ConversationID: convID,
+		MessageID:      messageID,
 		Msg: &servertype.Msg{
 			Type: 9, // 9: 音视频通话
 			CallMsg: &servertype.CallMsg{
-				RoomId:   roomID,
+				RoomID:   roomID,
 				CallType: int32(callType),
 				Status:   1, // 1: 进行中
 			},
