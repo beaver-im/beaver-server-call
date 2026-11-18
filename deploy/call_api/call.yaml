@@ -37,16 +37,15 @@ LiveKit:
 RemoteProxy:
   Beaver:
     BaseURL: http://127.0.0.1:20800
-    Auth: client_credentials
     ClientID: beaver-call
-    ClientSecret: s2s-dev-secret
+    ClientSecret: beaver-s2s-01-core-call
 
 S2S:
-  Secret: s2s-dev-secret
+  Secret: beaver-s2s-05-call
   Clients:
     beaver-server:
       ClientID: beaver-server
-      ClientSecret: s2s-dev-secret
+      ClientSecret: beaver-s2s-05-call-server
       Scopes: []
       Enabled: true
 
