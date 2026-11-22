@@ -17,7 +17,7 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			{
 				// LiveKit 服务器回调
 				Method:  http.MethodPost,
-				Path:    "/beaver-call/api/call/webhook/v1/callback",
+				Path:    "/beaver-call/api/call/webhook_public/v1/callback",
 				Handler: LiveKitWebhookHandler(serverCtx),
 			},
 		},
