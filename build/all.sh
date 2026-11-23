@@ -1,0 +1,59 @@
+#!/bin/bash
+
+REGISTRY_URL="wsrh8888"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+PUBLISH_PROBE_MODULE="call_api"
+
+# 检查当前版本是否已发布到镜像仓库
+assert_version_not_published() {
+    local image="$REGISTRY_URL/$PUBLISH_PROBE_MODULE:$VERSION"
+    echo "🔍 检查版本 $VERSION 是否已发布..."
+    if docker manifest inspect "$image" >/dev/null 2>&1; then
+        echo "❌ 版本 $VERSION 已发布（$image 已存在于镜像仓库）"
+        echo "   请先更新 $ROOT_DIR/VERSION 后再执行构建发布"
+        exit 1
+    fi
+    echo "✅ 版本 $VERSION 尚未发布，开始构建"
+}
+
+assert_version_not_published
+
+# 模块列表（与 app/、deploy/、Dockerfile 保持一致）
+modules=(
+    "call_api"
+)
+
+# 在仓库根目录执行 docker build（不依赖调用方当前工作目录）
+docker build -t beaver_server_call -f "$ROOT_DIR/Dockerfile" "$ROOT_DIR"
+if [ $? -ne 0 ]; then
+    echo "❌ 基础构建镜像 beaver_server_call 构建失败" >&2
+    exit 1
+fi
+
+# 记录失败模块，避免某个模块推送失败但仍报告整体成功
+FAIL_FLAG="$(mktemp)"
+trap 'rm -f "$FAIL_FLAG"' EXIT
+
+build_module() {
+    local module_name="$1"
+    echo "🚀 开始构建: $module_name"
+    if bash "$ROOT_DIR/build/build.sh" "$module_name"; then
+        echo "✅ 打包镜像成功: $module_name"
+    else
+        echo "❌ 打包镜像失败: $module_name" >&2
+        echo "$module_name" >> "$FAIL_FLAG"
+    fi
+    echo "----------------------------------------"
+}
+
+for module_name in "${modules[@]}"; do
+    build_module "$module_name"
+done
+
+if [ -s "$FAIL_FLAG" ]; then
+    echo "❌ 以下模块构建/推送失败：$(tr '\n' ' ' < "$FAIL_FLAG")" >&2
+    exit 1
+fi
+
+echo "🎉 所有模块构建并推送完成！"

@@ -16,3 +16,7 @@ scripts/stress/data/
 .gen_doc_rpc_new
 .gen_doc_api_tmp
 .gen_doc_tmp
+
+# 生产配置与部署产物包（含明文密码/密钥，由 deploy/config.sh 构建）
+deploy/config_prod.yaml
+deploy/dist/

@@ -1,0 +1,106 @@
+# 部署配置批量替换规则（beaver-server-call）
+# 用法：确认下面的 new 值都是真实部署值，再运行 ./config.sh --config config_prod.yaml
+# 脚本只改写 deploy/dist/ 产物里的服务 yaml（不含 docker-compose.yaml）；app/ 与 deploy/ 源码配置不动。
+#
+# 结构：rules -> 分组 -> 规则列表
+#   - 带 key: 的规则是密钥
+#   - 密钥统一「带前缀短格式」：JWT = beaver-jwt-{user|open|admin}-{32hex}，
+#     S2S = beaver-s2s-{签发方}-{接收方}-{32hex}；前缀只标归属，便于开发时肉眼区分，32hex 提供 122bit 熵
+#   - old 是当前生效值（源码态），new 是目标值（产物态）
+#   - 其他规则是地址/密码，需按实际部署环境手工填写
+#
+# ⚠️ 本文件含 MySQL / Redis 明文密码 + JWT / S2S 密钥，提交到开源仓库前请脱敏。
+#
+# ★ S2S 密钥跨仓配对铁律（改任何一个都必须同步对端仓，否则验签失败）:
+#   - S2S.Secret（本仓入站验票）== 对端网关 Machine.Secrets[beaver-open]
+#   - S2S.Clients.beaver-server.ClientSecret == beaver-server 侧 open 签发给 server 的值
+#   - S2S.Clients.beaver-backend.ClientSecret == beaver-backend 侧 open 签发给 backend 的值
+#   - RemoteProxy.Beaver.ClientSecret == beaver-server 侧 core 签发给 open 的值
+#   - RemoteProxy.Ai.ClientSecret   == beaver-ai 侧 ai 签发给 open 的值
+#   - RemoteProxy.Doc.ClientSecret  == beaver-online 侧 doc 签发给 open 的值
+#   - 出站统一走 RemoteProxy.* 的 client_credentials 换票，本服务不自签机器票、不持有对端团队的共用密钥
+
+rules:
+  # ========== 基础设施 ==========
+  etcd:
+    - name: Etcd 地址（宿主 2379:2379）
+      old: "REPLACE_ME_OLD_01"
+      new: "REPLACE_ME_NEW_01"
+
+  mysql:
+    - name: MySQL DSN（root 密码 + 宿主映射端口 42718；库 beaver_call 不变）
+      old: "REPLACE_ME_OLD_02"
+      new: "REPLACE_ME_NEW_02"
+
+  redis:
+    - name: Redis 地址（宿主映射端口 51594）
+      old: "REPLACE_ME_OLD_03"
+      new: "REPLACE_ME_NEW_03"
+    - name: Redis 密码
+      old: "REPLACE_ME_OLD_04"
+      new: "REPLACE_ME_NEW_04"
+
+  rocketmq:
+    - name: RocketMQ 地址（宿主 9876:9876）
+      old: "REPLACE_ME_OLD_05"
+      new: "REPLACE_ME_NEW_05"
+
+  # ========== 服务地址 ==========
+  addresses:
+    - name: 主站 beaver-server 网关地址（RemoteProxy.Beaver）
+      old: "REPLACE_ME_OLD_06"
+      new: "REPLACE_ME_NEW_06"
+    - name: AI 服务地址（RemoteProxy.Ai，ai_api 22200 / agent_api 22300）
+      old: "REPLACE_ME_OLD_07"
+      new: "REPLACE_ME_NEW_07"
+    - name: 在线文档地址（RemoteProxy.Doc，doc_api 22400）
+      old: "REPLACE_ME_OLD_08"
+      new: "REPLACE_ME_NEW_08"
+    - name: 对外域名 Domain（开发者控制台调用主站的地址）
+      old: "REPLACE_ME_OLD_09"
+      new: "REPLACE_ME_NEW_09"
+
+  # ========== 密钥 ==========
+  jwt:
+    - name: JWT 开放平台开发者票（本服务签发、网关 AuthOpen 验票）
+      key: JWT_OPEN
+      section: Auth
+      old: "REPLACE_ME_OLD_10"
+      new: "REPLACE_ME_NEW_10"
+
+  s2s:
+    # core 团队签发
+    core:
+      - name: core 签发给 open（RemoteProxy.Beaver.ClientSecret）
+        key: CORE_OPEN
+        old: "REPLACE_ME_OLD_11"
+        new: "REPLACE_ME_NEW_11"
+
+    # open 团队签发（本仓验票）
+    open:
+      - name: open 共用验票密钥（本仓 S2S.Secret，对端网关 Machine.Secrets[beaver-open] 同值）
+        key: OPEN
+        old: "REPLACE_ME_OLD_12"
+        new: "REPLACE_ME_NEW_12"
+      - name: open 签发给 server（本仓 S2S.Clients.beaver-server）
+        key: OPEN_SERVER
+        old: "REPLACE_ME_OLD_13"
+        new: "REPLACE_ME_NEW_13"
+      - name: open 签发给 backend（本仓 S2S.Clients.beaver-backend）
+        key: OPEN_BACKEND
+        old: "REPLACE_ME_OLD_14"
+        new: "REPLACE_ME_NEW_14"
+
+    # ai 团队签发
+    ai:
+      - name: ai 签发给 open（RemoteProxy.Ai.ClientSecret）
+        key: AI_OPEN
+        old: "REPLACE_ME_OLD_15"
+        new: "REPLACE_ME_NEW_15"
+
+    # doc 团队签发（beaver-server-online）
+    doc:
+      - name: doc 签发给 open（RemoteProxy.Doc.ClientSecret）
+        key: DOC_OPEN
+        old: "REPLACE_ME_OLD_16"
+        new: "REPLACE_ME_NEW_16"

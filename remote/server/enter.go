@@ -26,8 +26,8 @@
 //
 // 结构对齐 beaver-server/remote/<模块>：
 //   - enter.go         装配凭据（Init），持有本包唯一的 Client（token 缓存挂在这里）
-//   - remote.go        换票与发包的 plumbing（Post / Get / Delete）
-//   - token.go         换票本身（POST /beaver/api/account/auth_token/v1/issue，经网关转 account）
+//   - remote.go        秘钥签发与发包的 plumbing（Post / Get / Delete）
+//   - token.go         auth 秘钥签发（POST /beaver/api/account/auth_public/v1/issue，经网关转 account）
 //   - capabilities.go  按 Beaver 业务模块分组的业务函数
 //
 // 业务侧直接调包级函数（server.UserListInfo(ctx, nil, req)），不持有 Client、不经 svc 转发。
