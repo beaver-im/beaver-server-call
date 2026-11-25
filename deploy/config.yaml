@@ -12,7 +12,7 @@
 # ⚠️ 本文件含 MySQL / Redis 明文密码 + JWT / S2S 密钥，提交到开源仓库前请脱敏。
 #
 # ★ S2S 密钥跨仓配对铁律（改任何一个都必须同步对端仓，否则验签失败）:
-#   - S2S.Secret（本仓入站验票）== 对端网关 Machine.Secrets[beaver-open]
+#   - S2S.Secret（本仓入站验票）仅本仓东西向入站验票，不再同步网关
 #   - S2S.Clients.beaver-server.ClientSecret == beaver-server 侧 open 签发给 server 的值
 #   - S2S.Clients.beaver-backend.ClientSecret == beaver-backend 侧 open 签发给 backend 的值
 #   - RemoteProxy.Beaver.ClientSecret == beaver-server 侧 core 签发给 open 的值
@@ -78,7 +78,7 @@ rules:
 
     # open 团队签发（本仓验票）
     open:
-      - name: open 共用验票密钥（本仓 S2S.Secret，对端网关 Machine.Secrets[beaver-open] 同值）
+      - name: open 共用验票密钥（本仓 S2S.Secret，本仓东西向入站）
         key: OPEN
         old: "REPLACE_ME_OLD_12"
         new: "REPLACE_ME_NEW_12"
