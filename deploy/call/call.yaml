@@ -37,7 +37,6 @@ LiveKit:
 RemoteProxy:
   Beaver:
     BaseURL: http://127.0.0.1:20800
-    ClientID: beaver-call
     ClientSecret: beaver-s2s-core-call-ff365be3367a4029b2345ef8dad54ee1
 
 # 北向：JWKS 验网关 ES256 断言（公钥材料，可公开；轮换时 JWKS 可挂多 kid）。
@@ -47,12 +46,6 @@ Assertion:
     {"keys":[{"alg":"ES256","crv":"P-256","kid":"gateway-2026-11","kty":"EC","use":"sig","x":"46Jx5dTVRu4EQsot-rtD1lBS302SYrVJ7EJsHblRtig","y":"wEbsT3a7M4uWO7nZLxM4tHCx9-QN-MnZAOn1jyqC6Zw"}]}
 S2S:
   Secret: beaver-s2s-call-1e6b4d9a7c2f8053b6e1a9d4c7f28305
-  Clients:
-    beaver-server:
-      ClientID: beaver-server
-      ClientSecret: beaver-s2s-call-server-7c3a9e1d4b6f2058a3e7c1d9f4b68502
-      Scopes: []
-      Enabled: true
-
+  Clients: {}
 RocketMQ:
   Addr: 127.0.0.1:9876
