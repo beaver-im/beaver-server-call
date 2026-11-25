@@ -97,7 +97,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 			},
 			"conversationId": sess.ConversationID,
 		}
-		l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+		l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 
 		// 4. [核心修复] 通知房间里的所有人：有新成员正在被呼叫中 (包括自己的其他设备同步)
 		for _, pid := range sess.ParticipantIDs {
@@ -115,7 +115,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 					},
 					"conversationId": sess.ConversationID,
 				}
-				l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+				l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 			}
 		}
 

@@ -192,5 +192,5 @@ func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID st
 		},
 		"conversationId": convID,
 	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 }

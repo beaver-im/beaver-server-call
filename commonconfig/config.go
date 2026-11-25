@@ -27,7 +27,7 @@
 // BaseURL —— 队内多进程、etcd、各业务端口都是 beaver-server 的内部拓扑，不出现在外仓 yaml 里。
 //
 // 业务能力只有一套正常 /api/... 契约，机器票 Bearer 由网关与业务面共同校验；
-// 一个调用方团队一套 ClientID/ClientSecret，变的只是路径而不是身份。
+// 出站身份一律取本服务名（c.Name），yaml 只配地址与凭据。
 //
 // 只存原值：不去空白、不削末尾斜杠，拼地址的规则由调用方自己保证（多一个斜杠就是 404）。
 package commonconfig
@@ -46,7 +46,6 @@ const (
 type Endpoint struct {
 	BaseURL      string `json:",optional"`
 	Auth         string `json:",optional"`
-	ClientID     string `json:",optional"`
 	ClientSecret string `json:",optional"`
 }
 

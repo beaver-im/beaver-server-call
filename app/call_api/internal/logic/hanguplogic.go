@@ -107,5 +107,5 @@ func (l *HangupLogic) sendSignal(hanguperID, targetID, roomID, convID, signalTyp
 		},
 		"conversationId": convID,
 	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 }

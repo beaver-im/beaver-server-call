@@ -110,5 +110,5 @@ func (l *AddMemberLogic) sendAcceptSignal(acceptorID, targetID, roomID, convID s
 		},
 		"conversationId": convID,
 	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 }

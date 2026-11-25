@@ -144,5 +144,5 @@ func (l *GetTokenLogic) sendAcceptSignal(acceptorID, callerID, roomID, convID st
 		},
 		"conversationId": convID,
 	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.MqTopicWs, payload)
+	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 }

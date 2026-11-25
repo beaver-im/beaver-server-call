@@ -69,7 +69,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
 	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgent），svc 不持有任何客户端。
 	commonconfig.Load(c.RemoteProxy)
-	server.Init(c.RemoteProxy.Beaver.ClientID, c.RemoteProxy.Beaver.ClientSecret)
+	server.Init(c.Name, c.RemoteProxy.Beaver.ClientSecret)
 
 	return &ServiceContext{
 		Config:   c,
