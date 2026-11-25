@@ -1,0 +1,16 @@
+{
+  "description": "beaver-server-call 通话工程手册只读校验登记。",
+  "validationBoundary": "只校验登记、链接、章节顺序和源码路径；不证明语义、编译、通话或安全正确。",
+  "documents": [
+    "docs/README.md", "docs/directory.md", "docs/glossary.md",
+    "docs/01-architecture/README.md", "docs/01-architecture/01-进程模型与启动链路.md",
+    "docs/02-layout/README.md", "docs/02-layout/01-仓根分层与改动落点.md",
+    "docs/03-contracts/README.md", "docs/03-contracts/01-HTTP-契约与生成.md", "docs/03-contracts/02-鉴权回调与跨仓调用.md",
+    "docs/04-data/README.md", "docs/04-data/01-会话模型迁移与状态机.md",
+    "docs/05-build/README.md", "docs/05-build/01-配置部署与验证.md",
+    "docs/06-decisions/README.md", "docs/06-decisions/0001-单进程通话编排.md", "docs/06-decisions/template.md"
+  ],
+  "chapters": ["01-architecture", "02-layout", "03-contracts", "04-data", "05-build", "06-decisions"],
+  "tocExempt": [],
+  "requiredPaths": ["AGENTS.md", "go.mod", "main.go", "app/call_api/call.go", "app/call_api/call_api.api", "app/call_api/api/call.api", "app/call_api/api/webhook.api", "app/call_api/internal/svc/servicecontext.go", "app/call_api/etc/call.yaml", "app/call_models", "remote/server", "types/remote/server", "commonconfig", "template", "deploy/call/docker-compose.yaml", "scripts/check-knowledge.mjs"]
+}
