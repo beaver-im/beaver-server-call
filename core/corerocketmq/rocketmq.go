@@ -43,40 +43,76 @@ type Message struct {
 	Payload   map[string]interface{} `json:"payload"`   // 业务数据
 }
 
-// Client RocketMQ 客户端
-type Client struct {
-	Producer rocketmq.Producer
-	Consumer rocketmq.PushConsumer
+// Options 连接 NameServer + ACL 凭据（与 broker plain_acl.yml 一致）。
+type Options struct {
+	Addr      string
+	AccessKey string
+	SecretKey string
 }
 
-// NewClient 创建 RocketMQ 客户端
-func InitRocketMQ(addr string) *Client {
-	// 创建生产者
-	p, err := rocketmq.NewProducer(
-		producer.WithNameServer([]string{addr}),
+// Client RocketMQ 客户端
+type Client struct {
+	Producer  rocketmq.Producer
+	Consumers []rocketmq.PushConsumer
+	addr      string
+	accessKey string
+	secretKey string
+}
+
+func (o Options) credentials() primitive.Credentials {
+	return primitive.Credentials{
+		AccessKey: o.AccessKey,
+		SecretKey: o.SecretKey,
+	}
+}
+
+func (c *Client) credentials() primitive.Credentials {
+	return primitive.Credentials{
+		AccessKey: c.accessKey,
+		SecretKey: c.secretKey,
+	}
+}
+
+func (c *Client) withCredConsumer(opts []consumer.Option) []consumer.Option {
+	if c.accessKey == "" {
+		return opts
+	}
+	return append(opts, consumer.WithCredentials(c.credentials()))
+}
+
+// InitRocketMQ 创建并启动 Producer；Consumer 通过 Register* 挂到同一 Client（共用 ACL）。
+func InitRocketMQ(opt Options) *Client {
+	client := &Client{
+		addr:      opt.Addr,
+		accessKey: opt.AccessKey,
+		secretKey: opt.SecretKey,
+	}
+
+	pOpts := []producer.Option{
+		producer.WithNameServer([]string{opt.Addr}),
 		producer.WithRetry(3),
-		producer.WithSendMsgTimeout(10*time.Second),
-	)
+		producer.WithSendMsgTimeout(10 * time.Second),
+	}
+	if opt.AccessKey != "" {
+		pOpts = append(pOpts, producer.WithCredentials(opt.credentials()))
+	}
+
+	p, err := rocketmq.NewProducer(pOpts...)
 	if err != nil {
 		logx.Errorf("创建 Producer 失败: %v", err)
 		return nil
 	}
 
-	err = p.Start()
-	if err != nil {
+	if err = p.Start(); err != nil {
 		logx.Errorf("启动 Producer 失败: %v", err)
 		return nil
 	}
 
-	client := &Client{
-		Producer: p,
-	}
-
-	logx.Infof("RocketMQ Producer 启动成功, Addr: %s", addr)
+	client.Producer = p
+	logx.Infof("RocketMQ Producer 启动成功, Addr: %s, ACL: %v", opt.Addr, opt.AccessKey != "")
 	return client
 }
 
-// generateMessageID 生成消息唯一ID
 func generateMessageID() string {
 	return uuid.New().String()
 }
@@ -111,8 +147,33 @@ func (c *Client) SendMessage(ctx context.Context, topic mqwsconst.TopicType, pay
 	return nil
 }
 
+// SendMessageWithKey 带 sharding key 发送，供 push 服务 Dispatcher 的点对点出口预留。
+func (c *Client) SendMessageWithKey(ctx context.Context, topic mqwsconst.TopicType, key string, payload map[string]interface{}) error {
+	if c == nil || c.Producer == nil {
+		return fmt.Errorf("RocketMQ 未初始化")
+	}
+
+	msg := &Message{
+		MessageID: generateMessageID(),
+		Timestamp: time.Now().UnixMilli(),
+		Payload:   payload,
+	}
+	body, err := json.Marshal(msg)
+	if err != nil {
+		return fmt.Errorf("序列化消息失败: %v", err)
+	}
+	rmMsg := primitive.NewMessage(string(topic), body).WithKeys([]string{key})
+	result, err := c.Producer.SendSync(ctx, rmMsg)
+	if err != nil {
+		return fmt.Errorf("发送消息失败: %v", err)
+	}
+	if result.Status != primitive.SendOK {
+		return fmt.Errorf("消息发送状态异常: %v", result.Status)
+	}
+	return nil
+}
+
 // SendRawJSON 发送顶层扁平 JSON（不加 Message 信封）。
-// 用于客户端日志等需原样透传到 OpenSearch 的场景，body 即文档本身。
 func (c *Client) SendRawJSON(ctx context.Context, topic mqwsconst.TopicType, v any) error {
 	if c == nil || c.Producer == nil {
 		return fmt.Errorf("RocketMQ 未初始化")
@@ -133,11 +194,17 @@ func (c *Client) SendRawJSON(ctx context.Context, topic mqwsconst.TopicType, v a
 
 // RegisterRawConsumer 消费原始 JSON body，不解析 Message 信封。
 func (c *Client) RegisterRawConsumer(group mqwsconst.GroupType, addr string, topic mqwsconst.TopicType, handler func(body []byte) error) error {
-	c2, err := rocketmq.NewPushConsumer(
+	if addr == "" {
+		addr = c.addr
+	}
+	opts := []consumer.Option{
 		consumer.WithGroupName(string(group)),
 		consumer.WithNameServer([]string{addr}),
 		consumer.WithConsumerModel(consumer.Clustering),
-	)
+	}
+	opts = c.withCredConsumer(opts)
+
+	c2, err := rocketmq.NewPushConsumer(opts...)
 	if err != nil {
 		return fmt.Errorf("创建 Consumer 失败: %v", err)
 	}
@@ -157,7 +224,7 @@ func (c *Client) RegisterRawConsumer(group mqwsconst.GroupType, addr string, top
 	if err = c2.Start(); err != nil {
 		return fmt.Errorf("启动 Consumer 失败: %v", err)
 	}
-	c.Consumer = c2
+	c.Consumers = append(c.Consumers, c2)
 	logx.Infof("RocketMQ RawConsumer 启动成功, Group: %s, Topic: %s", group, topic)
 	return nil
 }
@@ -168,12 +235,18 @@ func (c *Client) RegisterConsumer(group mqwsconst.GroupType, addr string, topic 
 	if broadcast {
 		model = consumer.BroadCasting
 	}
+	if addr == "" {
+		addr = c.addr
+	}
 
-	c2, err := rocketmq.NewPushConsumer(
+	opts := []consumer.Option{
 		consumer.WithGroupName(string(group)),
 		consumer.WithNameServer([]string{addr}),
 		consumer.WithConsumerModel(model),
-	)
+	}
+	opts = c.withCredConsumer(opts)
+
+	c2, err := rocketmq.NewPushConsumer(opts...)
 	if err != nil {
 		return fmt.Errorf("创建 Consumer 失败: %v", err)
 	}
@@ -203,8 +276,47 @@ func (c *Client) RegisterConsumer(group mqwsconst.GroupType, addr string, topic 
 		return fmt.Errorf("启动 Consumer 失败: %v", err)
 	}
 
-	c.Consumer = c2
+	c.Consumers = append(c.Consumers, c2)
 	logx.Infof("RocketMQ Consumer 启动成功, Group: %s, Topic: %s", group, topic)
+	return nil
+}
+
+// RegisterOrderlyConsumer 按队列串行消费，用于 im-realtime-chat 的同会话有序。
+func (c *Client) RegisterOrderlyConsumer(group mqwsconst.GroupType, addr string, topic mqwsconst.TopicType, handler func(msg *Message) error) error {
+	if addr == "" {
+		addr = c.addr
+	}
+	opts := []consumer.Option{
+		consumer.WithGroupName(string(group)),
+		consumer.WithNameServer([]string{addr}),
+		consumer.WithConsumerModel(consumer.BroadCasting),
+	}
+	opts = c.withCredConsumer(opts)
+
+	c2, err := rocketmq.NewPushConsumer(opts...)
+	if err != nil {
+		return fmt.Errorf("创建有序 Consumer 失败: %v", err)
+	}
+	if err := c2.Subscribe(string(topic), consumer.MessageSelector{}, func(_ context.Context, msgs ...*primitive.MessageExt) (consumer.ConsumeResult, error) {
+		for _, msg := range msgs {
+			var mqMsg Message
+			if err := json.Unmarshal(msg.Body, &mqMsg); err != nil {
+				logx.Errorf("有序消息反序列化失败，跳过: %v", err)
+				continue
+			}
+			if err := handler(&mqMsg); err != nil {
+				logx.Errorf("有序消息处理失败: %v", err)
+				return consumer.ConsumeRetryLater, nil
+			}
+		}
+		return consumer.ConsumeSuccess, nil
+	}); err != nil {
+		return fmt.Errorf("订阅有序 Topic 失败: %v", err)
+	}
+	if err := c2.Start(); err != nil {
+		return fmt.Errorf("启动有序 Consumer 失败: %v", err)
+	}
+	c.Consumers = append(c.Consumers, c2)
 	return nil
 }
 
@@ -213,8 +325,10 @@ func (c *Client) Shutdown() {
 	if c.Producer != nil {
 		c.Producer.Shutdown()
 	}
-	if c.Consumer != nil {
-		c.Consumer.Shutdown()
+	for _, consumer := range c.Consumers {
+		if consumer != nil {
+			consumer.Shutdown()
+		}
 	}
 	logx.Info("RocketMQ 客户端已关闭")
 }

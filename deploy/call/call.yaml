@@ -49,3 +49,5 @@ S2S:
   Clients: {}
 RocketMQ:
   Addr: 127.0.0.1:9876
+  AccessKey: root
+  SecretKey: '123456'
