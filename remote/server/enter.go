@@ -19,7 +19,7 @@
  * beaver-server-header-v1
  */
 
-// Package server 本仓 → Beaver（RemoteProxy.Beaver：A 主体 beaver-server 整体，唯一入口 gateway_api）的 S2S 出站客户端。
+// Package server 本仓 → Beaver（RemoteProxy.Beaver：A 主体各域内网直连）的 S2S 出站客户端。
 //
 // 团队之间不互通：本仓不直连 Beaver 内部的 etcd、不 import 它的 pb，统一走
 // RemoteProxy.Beaver 登记的 gateway_api 六段 /beaver/api/{service}/machine/v1/{action} 契约（client_credentials 换票 + Bearer），不经过任何编排门面。
@@ -43,7 +43,7 @@ import (
 var client *Client
 
 // Init 装配出站凭据（RemoteProxy.Beaver 里本团队的一套 client_credentials）。
-// 只在该服务装配依赖时调用一次；对端域名由 commonconfig.Load 从 RemoteProxy.Beaver 灌进 BeaverUrl。
+// 只在该服务装配依赖时调用一次；对端域名由 commonconfig.Load 从 RemoteProxy.Beaver 灌进 Beaver*Url（按域稳定变量）。
 func Init(clientID, clientSecret string) {
 	client = &Client{clientID: clientID, clientSecret: clientSecret}
 }

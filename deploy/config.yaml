@@ -12,13 +12,11 @@
 # ⚠️ 本文件含 MySQL / Redis 明文密码 + JWT / S2S 密钥，提交到开源仓库前请脱敏。
 #
 # ★ S2S 密钥跨仓配对铁律（改任何一个都必须同步对端仓，否则验签失败）:
-#   - S2S.Secret（本仓入站验票）仅本仓东西向入站验票，不再同步网关
-#   - S2S.Clients.beaver-server.ClientSecret == beaver-server 侧 open 签发给 server 的值
-#   - S2S.Clients.beaver-backend.ClientSecret == beaver-backend 侧 open 签发给 backend 的值
-#   - RemoteProxy.Beaver.ClientSecret == beaver-server 侧 core 签发给 open 的值
-#   - RemoteProxy.Ai.ClientSecret   == beaver-ai 侧 ai 签发给 open 的值
-#   - RemoteProxy.Doc.ClientSecret  == beaver-online 侧 doc 签发给 open 的值
-#   - 出站统一走 RemoteProxy.* 的 client_credentials 换票，本服务不自签机器票、不持有对端团队的共用密钥
+#   - 命名 beaver-s2s-{签发方}-{接收方}-{32hex}：签发方持有验票密钥/注册表，接收方持凭据换票
+#   - S2S.Secret = beaver-s2s-call-*：call 自己签发、用于本仓入站验票，不与网关共享
+#   - call_api 只验票、不提供 client_credentials 换票端点，故不配置 S2S.Clients
+#   - RemoteProxy.Beaver.ClientSecret = beaver-s2s-core-call-*：core 签发、call_api 持有，用于打 A 主体网关
+#   - 出站统一走 RemoteProxy.Beaver 的 client_credentials 换票，不持有对端团队的验票密钥
 
 rules:
   # ========== 基础设施 ==========
@@ -69,38 +67,16 @@ rules:
       new: "REPLACE_ME_NEW_10"
 
   s2s:
-    # core 团队签发
-    core:
-      - name: core 签发给 open（RemoteProxy.Beaver.ClientSecret）
-        key: CORE_OPEN
+    # call 团队签发（本仓入站验票）
+    call:
+      - name: call 入站验票密钥（本仓 S2S.Secret，不与网关共享）
+        key: CALL_INBOUND
         old: "REPLACE_ME_OLD_11"
         new: "REPLACE_ME_NEW_11"
 
-    # open 团队签发（本仓验票）
-    open:
-      - name: open 共用验票密钥（本仓 S2S.Secret，本仓东西向入站）
-        key: OPEN
+    # core 团队签发
+    core:
+      - name: core 签发给 call_api（RemoteProxy.Beaver.ClientSecret）
+        key: CORE_CALL
         old: "REPLACE_ME_OLD_12"
         new: "REPLACE_ME_NEW_12"
-      - name: open 签发给 server（本仓 S2S.Clients.beaver-server）
-        key: OPEN_SERVER
-        old: "REPLACE_ME_OLD_13"
-        new: "REPLACE_ME_NEW_13"
-      - name: open 签发给 backend（本仓 S2S.Clients.beaver-backend）
-        key: OPEN_BACKEND
-        old: "REPLACE_ME_OLD_14"
-        new: "REPLACE_ME_NEW_14"
-
-    # ai 团队签发
-    ai:
-      - name: ai 签发给 open（RemoteProxy.Ai.ClientSecret）
-        key: AI_OPEN
-        old: "REPLACE_ME_OLD_15"
-        new: "REPLACE_ME_NEW_15"
-
-    # doc 团队签发（beaver-server-online）
-    doc:
-      - name: doc 签发给 open（RemoteProxy.Doc.ClientSecret）
-        key: DOC_OPEN
-        old: "REPLACE_ME_OLD_16"
-        new: "REPLACE_ME_NEW_16"

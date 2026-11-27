@@ -43,7 +43,7 @@ func GetToken(ctx context.Context, clientID, clientSecret string) (string, int, 
 		"client_secret": clientSecret,
 	}
 
-	out, err := ajax.Post[remotetype.TokenResponse](ctx, commonconfig.BeaverUrl, "/beaver/api/account/auth_public/v1/issue", nil, body)
+	out, err := ajax.Post[remotetype.TokenResponse](ctx, commonconfig.BeaverAccountUrl, "/beaver/api/account/auth_public/v1/issue", nil, body)
 	if err != nil {
 		return "", 0, fmt.Errorf("秘钥签发失败: %w", err)
 	}

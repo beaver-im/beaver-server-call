@@ -57,23 +57,31 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	})
 	beaverlog.SetRocketMQ(mqClient)
 
-	// 构造期 fail-closed：S2S 密钥没配 / 注册表缺项，内部面整体不可用。
+	// 构造期 fail-closed：入站验票密钥没配，内部面整体不可用。
+	// call_api 没有 client_credentials 换票端点，不签发机器票，因此不持有 S2S.Clients 注册表。
 	if c.S2S.Secret == "" {
 		panic("call_api S2S.Secret 未配置")
 	}
-	if len(c.S2S.Clients) == 0 {
-		panic("call_api S2S.Clients 未配置")
+	// 出站 S2S：Load 解析层级注册表并灌各域地址，remote 包 Init 只灌密钥。
+	commonconfig.Load(c.RemoteProxy)
+
+	// fail-closed：call 用到 A 主体四个域，解析后地址缺一就别启动（换票也走 account 域）。
+	// 在 Load 之后校验：出站地址由 Load 从 RemoteProxy 显式配置灌入。
+	beaverAddrs := []struct{ name, addr string }{
+		{"Account", commonconfig.BeaverAccountUrl},
+		{"Message", commonconfig.BeaverMessageUrl},
+		{"Relation", commonconfig.BeaverRelationUrl},
+		{"Notification", commonconfig.BeaverNotificationUrl},
 	}
-	if c.RemoteProxy.Beaver.BaseURL == "" {
-		panic("call_api RemoteProxy.Beaver.BaseURL 未配置（A 主体 gateway_api 唯一入口）")
+	for _, it := range beaverAddrs {
+		if it.addr == "" {
+			panic("call_api RemoteProxy.Beaver.Services." + it.name + " 未配置或未发现")
+		}
 	}
 
 	// A 主体核心能力统一走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
-
-	// 出站 S2S：Load 灌域名，各 remote 包 Init 只灌凭据。
 	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgent），svc 不持有任何客户端。
-	commonconfig.Load(c.RemoteProxy)
-	server.Init(c.Name, c.RemoteProxy.Beaver.ClientSecret)
+	server.Init(c.Name, commonconfig.TeamSecret("beaver"))
 
 	return &ServiceContext{
 		Config:   c,

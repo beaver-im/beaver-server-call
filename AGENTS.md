@@ -9,7 +9,7 @@
 - 原 `call_rpc` 已并入 `call_api`，当前没有 zrpc 客户端。HTTP 编排直接使用本进程 DB、Redis、RocketMQ。
 - 业务路由前缀为 `/beaver-call/api/call/call/v1/`；`call.api` 挂 `JwtS2s`，`webhook_public` 是 LiveKit 回调公开面。
 - 本仓独占 `beaver_call`。禁止跨库 SQL/JOIN/事务、持有他服务 DSN 或引用他仓 model；A 主体能力经 `RemoteProxy.Beaver` 的 gateway_api 出站。
-- `S2S.Secret`、`S2S.Clients`、`RemoteProxy.Beaver.BaseURL` 构造期缺失会 panic。
+- `S2S.Secret`、`S2S.Clients` 构造期缺失会 panic；`RemoteProxy.Beaver.Services` 解析后地址缺一也 panic。
 
 ## 安全与执行边界
 
