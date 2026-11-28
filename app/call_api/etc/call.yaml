@@ -52,5 +52,5 @@ S2S:
   Secret: beaver-s2s-call-1e6b4d9a7c2f8053b6e1a9d4c7f28305
 RocketMQ:
   Addr: 127.0.0.1:9876
-  AccessKey: root
-  SecretKey: '123456'
+  AccessKey: rootuser
+  SecretKey: '123456a'

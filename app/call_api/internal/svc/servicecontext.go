@@ -27,7 +27,6 @@ import (
 	"github.com/wsrh8888/beaver-server-call/core/coregorm"
 	"github.com/wsrh8888/beaver-server-call/core/coreredis"
 	"github.com/wsrh8888/beaver-server-call/core/corerocketmq"
-	"github.com/wsrh8888/beaver-server-call/utils/beaverlog"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/config"
 	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/middleware"
 	"github.com/wsrh8888/beaver-server-call/remote/server"
@@ -55,7 +54,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		AccessKey: c.RocketMQ.AccessKey,
 		SecretKey: c.RocketMQ.SecretKey,
 	})
-	beaverlog.SetRocketMQ(mqClient)
 
 	// 构造期 fail-closed：入站验票密钥没配，内部面整体不可用。
 	// call_api 没有 client_credentials 换票端点，不签发机器票，因此不持有 S2S.Clients 注册表。

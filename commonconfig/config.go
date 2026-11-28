@@ -61,16 +61,19 @@ type RemoteProxy struct {
 	Doc    TeamConfig `json:",optional"`
 	Open   TeamConfig `json:",optional"`
 	Ai     TeamConfig `json:",optional"`
+	// Observability 日志可观测性独立仓（增值服务，不属于 A 主体核心）。
+	Observability TeamConfig `json:",optional"`
 }
 
 // teams 把固定命名字段汇总成 team → TeamConfig，供 TeamSecret 按团队名索引。
 func (p RemoteProxy) teams() map[string]TeamConfig {
 	return map[string]TeamConfig{
-		"beaver": p.Beaver,
-		"social": p.Social,
-		"doc":    p.Doc,
-		"open":   p.Open,
-		"ai":     p.Ai,
+		"beaver":        p.Beaver,
+		"social":        p.Social,
+		"doc":           p.Doc,
+		"open":          p.Open,
+		"ai":            p.Ai,
+		"observability": p.Observability,
 	}
 }
 
@@ -96,6 +99,8 @@ var (
 	OpenUrl   string
 	SocialUrl string
 	DocUrl    string
+	// ObservabilityUrl 日志可观测性独立仓 api 内网直连地址。
+	ObservabilityUrl string
 )
 
 // Load 由各服务 NewServiceContext 在装配依赖前调一次。
@@ -119,6 +124,7 @@ func Load(p RemoteProxy) {
 	OpenUrl = p.Open.Services["open"]
 	SocialUrl = p.Social.Services["social"]
 	DocUrl = p.Doc.Services["office"]
+	ObservabilityUrl = p.Observability.Services["observability"]
 }
 
 // TeamSecret 返回团队级出站密钥。调用方用它做 client_credentials 换票。
