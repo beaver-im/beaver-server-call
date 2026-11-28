@@ -121,8 +121,8 @@ goctl api go -api call_api.api -dir . --home ../../template
 | **Main** | beaver-server | [GitHub](https://github.com/beaver-im/beaver-server) | Core backend microservices |
 | **Clients** | beaver-flutter | [GitHub](https://github.com/beaver-im/beaver-flutter) | Mobile client (Flutter) |
 | | beaver-desktop | [GitHub](https://github.com/beaver-im/beaver-desktop) | Desktop client (Electron) |
-| | beaver-manager | [GitHub](https://github.com/beaver-im/beaver-manager) | Admin web console |
-| | beaver-oauth | [GitHub](https://github.com/beaver-im/beaver-oauth) | OAuth login portal |
+| | beaver-web-manager | [GitHub](https://github.com/beaver-im/beaver-web-manager) | Admin web console |
+| | beaver-web-oauth | [GitHub](https://github.com/beaver-im/beaver-web-oauth) | OAuth login portal |
 | **Server Subrepos** | beaver-server-call | [GitHub](https://github.com/beaver-im/beaver-server-call) | Audio/video call service (this repo) |
 | | beaver-server-ai | [GitHub](https://github.com/beaver-im/beaver-server-ai) | AI Agent service (Python) |
 | | beaver-server-backend | [GitHub](https://github.com/beaver-im/beaver-server-backend) | Admin APIs (`backend_admin`) |
