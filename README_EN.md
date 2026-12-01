@@ -110,7 +110,7 @@ goctl api go -api call_api.api -dir . --home ../../template
 ## Documentation & Resources
 
 - [Engineering Handbook](docs/README.md) (Chinese)
-- [Full Documentation](https://wsrh8888.github.io/beaver-docs/)
+- [Full Documentation](https://beaver-im.github.io/beaver-docs/)
 - [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md)
 - [QQ Group: 1013328597](https://qm.qq.com/q/82rbf7QBzO)
 
