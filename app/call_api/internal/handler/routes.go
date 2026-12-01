@@ -6,7 +6,7 @@ package handler
 import (
 	"net/http"
 
-	"github.com/wsrh8888/beaver-server-call/app/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
 
 	"github.com/zeromicro/go-zero/rest"
 )

@@ -1,4 +1,4 @@
-module github.com/wsrh8888/beaver-server-call
+module github.com/beaver-im/beaver-server-call
 
 go 1.26.8
 

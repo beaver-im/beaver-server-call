@@ -4,7 +4,7 @@
 
 ## 项目边界
 
-- 本仓是 Go / go-zero 通话独立仓，模块名 `github.com/wsrh8888/beaver-server-call`；业务进程为 `app/call_api`。
+- 本仓是 Go / go-zero 通话独立仓，模块名 `github.com/beaver-im/beaver-server-call`；业务进程为 `app/call_api`。
 - `.api` 是 HTTP 契约事实源。先改 `app/call_api/api/*.api`，用本仓 `template/` 生成，再写 logic；不手写等价 handler/routes/types。
 - 原 `call_rpc` 已并入 `call_api`，当前没有 zrpc 客户端。HTTP 编排直接使用本进程 DB、Redis、RocketMQ。
 - 业务路由前缀为 `/beaver-call/api/call/call/v1/`；`call.api` 挂 `JwtS2s`，`webhook_public` 是 LiveKit 回调公开面。

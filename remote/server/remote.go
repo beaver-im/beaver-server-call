@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/wsrh8888/beaver-server-call/utils/ajax"
+	"github.com/beaver-im/beaver-server-call/utils/ajax"
 )
 
 // 本包唯一的出站通道：换票 + 带票发包，其余不碰（不重试、不聚合、不缓存业务结果）。
