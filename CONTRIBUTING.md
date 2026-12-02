@@ -73,7 +73,7 @@ go test ./...
   cd app/call_api
   goctl api go -api call_api.api -dir . --home ../../template
   ```
-- **Copyright Header**: Keep the `beaver-server-header-v1` bilingual license header on Go source files.
+- **Copyright Header**: Keep the MIT license header (`SPDX-License-Identifier: MIT`) on Go source files.
 - **Database & Cross-Repo Boundary**: This repo exclusively owns `beaver_call`. Cross-service calls to core IM capabilities go through `remote/server` S2S HTTP APIs via `gateway_api`.
 - **Logging**: Use `utils/beaverlog` (`logger.Info / Warn / Error(model.LogMsg{Text, Data})`), with Chinese `text` and structured `data`. Never log LiveKit secrets, tokens, or DSNs.
 - **Handbook Check**: Run `node scripts/check-knowledge.mjs` whenever modifying `docs/` or `AGENTS.md`.

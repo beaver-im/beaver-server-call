@@ -15,8 +15,6 @@
  * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
- *
- * beaver-server-header-v1
  */
 
 // Package database call 域数据库初始化入口。本仓建库与建表逻辑在根 main.go（go run main.go -db 内联执行），本包预留给后续抽离的种子数据/迁移代码，格式对齐 beaver-server-open/database 与 beaver-server-backend/database。
