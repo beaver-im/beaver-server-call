@@ -19,7 +19,7 @@
  * beaver-server-header-v1
  */
 
-// Beaver（RemoteProxy.Beaver / gateway_api）核心能力 S2S 出站调用。
+// Beaver（RemoteProxy.account / gateway_api）核心能力 S2S 出站调用。
 //
 // 每个能力一个包级函数：Post 换票 + 带票 POST /api/... 正常业务路由，
 // 信封 result 解成 servertype 里手写的 DTO。业务侧直接调本包函数，不经 svc 持有客户端。
@@ -29,28 +29,27 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/beaver-im/beaver-server-call/commonconfig"
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
 )
 
 func UserListInfo(ctx context.Context, header http.Header, in *servertype.UserListInfoReq) (*servertype.UserListInfoRes, error) {
-	return Post[servertype.UserListInfoRes](ctx, commonconfig.BeaverAccountUrl+"/beaver/api/account/user/v1/list_info", header, in)
+	return Post[servertype.UserListInfoRes](ctx, "account", "/beaver/api/account/user/v1/list_info", header, in)
 }
 
 func InitializeConversation(ctx context.Context, header http.Header, in *servertype.InitializeConversationReq) (*servertype.InitializeConversationRes, error) {
-	return Post[servertype.InitializeConversationRes](ctx, commonconfig.BeaverMessageUrl+"/beaver/api/message/chat/v1/initialize_conversation", header, in)
+	return Post[servertype.InitializeConversationRes](ctx, "message", "/beaver/api/message/chat/v1/initialize_conversation", header, in)
 }
 
 func SendNotificationMessage(ctx context.Context, header http.Header, in *servertype.SendNotificationMessageReq) (*servertype.SendNotificationMessageRes, error) {
-	return Post[servertype.SendNotificationMessageRes](ctx, commonconfig.BeaverMessageUrl+"/beaver/api/message/chat/v1/send_notification_message", header, in)
+	return Post[servertype.SendNotificationMessageRes](ctx, "message", "/beaver/api/message/chat/v1/send_notification_message", header, in)
 }
 
 func PushEvent(ctx context.Context, header http.Header, in *servertype.PushEventReq) (*servertype.PushEventRes, error) {
-	return Post[servertype.PushEventRes](ctx, commonconfig.BeaverNotificationUrl+"/beaver/api/notification/push/v1/push_event", header, in)
+	return Post[servertype.PushEventRes](ctx, "notification", "/beaver/api/notification/push/v1/push_event", header, in)
 }
 
 func GetFriendIds(ctx context.Context, header http.Header, in *servertype.GetFriendIdsRequest) (*servertype.GetFriendIdsResponse, error) {
-	return Post[servertype.GetFriendIdsResponse](ctx, commonconfig.BeaverRelationUrl+"/beaver/api/relation/friend/v1/ids", header, in)
+	return Post[servertype.GetFriendIdsResponse](ctx, "relation", "/beaver/api/relation/friend/v1/ids", header, in)
 }
 
 // UserInfo A 主体用户信息查询（通话发起人/被邀请人资料展示）。
@@ -58,10 +57,10 @@ func GetFriendIds(ctx context.Context, header http.Header, in *servertype.GetFri
 // 走 machine/v1/info 而不是 user/profile/v1/user_info：后者是用户面自助接口，
 // UserID 取自网关注入的 Beaver-User-Id 头、且只允许 GET，机器票调用会 405。
 func UserInfo(ctx context.Context, header http.Header, in *servertype.UserInfoReq) (*servertype.UserInfoRes, error) {
-	return Post[servertype.UserInfoRes](ctx, commonconfig.BeaverAccountUrl+"/beaver/api/account/user/v1/info", header, in)
+	return Post[servertype.UserInfoRes](ctx, "account", "/beaver/api/account/user/v1/info", header, in)
 }
 
 // SendMsg A 主体消息发送（通话挂断后往会话投递通话消息）。
 func SendMsg(ctx context.Context, header http.Header, in *servertype.SendMsgReq) (*servertype.SendMsgRes, error) {
-	return Post[servertype.SendMsgRes](ctx, commonconfig.BeaverMessageUrl+"/beaver/api/message/chat/v1/send", header, in)
+	return Post[servertype.SendMsgRes](ctx, "message", "/beaver/api/message/chat/v1/send", header, in)
 }

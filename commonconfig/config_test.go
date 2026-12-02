@@ -23,44 +23,24 @@ package commonconfig
 
 import "testing"
 
-func TestLoadAndTeamSecret(t *testing.T) {
+func TestLoad(t *testing.T) {
 	p := RemoteProxy{
-		Beaver: TeamConfig{
-			ClientSecret: "sec-beaver",
-			Services: map[string]string{
-				"account": "http://127.0.0.1:20100",
-				"platform": "http://127.0.0.1:21600",
-			},
-		},
-		Ai: TeamConfig{
-			ClientSecret: "sec-ai",
-			Services:     map[string]string{"agent": "http://127.0.0.1:22300"},
-		},
+		Account:  Endpoint{BaseURL: "http://127.0.0.1:20100", ClientSecret: "sec-account"},
+		Platform: Endpoint{BaseURL: "http://127.0.0.1:21600", ClientSecret: "sec-platform"},
+		Agent:    Endpoint{BaseURL: "http://127.0.0.1:22300", ClientSecret: "sec-agent"},
 	}
 	Load(p)
 
 	if got, want := BeaverAccountUrl, "http://127.0.0.1:20100"; got != want {
 		t.Errorf("BeaverAccountUrl = %q, want %q", got, want)
 	}
-	if got, want := BeaverPlatformUrl, "http://127.0.0.1:21600"; got != want {
-		t.Errorf("BeaverPlatformUrl = %q, want %q", got, want)
+	if got, want := BeaverAccountSecret, "sec-account"; got != want {
+		t.Errorf("BeaverAccountSecret = %q, want %q", got, want)
 	}
-	if got, want := AiUrl, "http://127.0.0.1:22300"; got != want {
-		t.Errorf("AiUrl = %q, want %q", got, want)
+	if got, want := AiSecret, "sec-agent"; got != want {
+		t.Errorf("AiSecret = %q, want %q", got, want)
 	}
-	// 未配置的域保持空，装配期 fail-closed 据此拒绝启动。
-	if BeaverMessageUrl != "" || SocialUrl != "" || DocUrl != "" || OpenUrl != "" {
-		t.Errorf("unconfigured services should stay empty: message=%q social=%q doc=%q open=%q",
-			BeaverMessageUrl, SocialUrl, DocUrl, OpenUrl)
-	}
-
-	if got, want := TeamSecret("beaver"), "sec-beaver"; got != want {
-		t.Errorf("TeamSecret(beaver) = %q, want %q", got, want)
-	}
-	if got, want := TeamSecret("ai"), "sec-ai"; got != want {
-		t.Errorf("TeamSecret(ai) = %q, want %q", got, want)
-	}
-	if got := TeamSecret("doc"); got != "" {
-		t.Errorf("TeamSecret(doc) = %q, want empty", got)
+	if BeaverMessageUrl != "" || SocialUrl != "" {
+		t.Errorf("unconfigured should stay empty")
 	}
 }

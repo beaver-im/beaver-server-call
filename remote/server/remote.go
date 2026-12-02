@@ -7,63 +7,69 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/utils/ajax"
 )
 
-// 本包唯一的出站通道：换票 + 带票发包，其余不碰（不重试、不聚合、不缓存业务结果）。
-//
-// 换票请求在 token.go 的 GetToken；业务方法与换票共用 commonconfig.BeaverAccountUrl（换票在账号域）
-// （= RemoteProxy.Beaver.Services.<域>，内网直连业务面），调用行只补 /api/... 路径。
-
 const (
-	// tokenTTL 对端没给 expires_in 时的兜底有效期。
-	tokenTTL = 30 * time.Minute
-	// tokenSkew 提前量：快过期就重换，避免请求发出时刚好失效。
+	tokenTTL  = 30 * time.Minute
 	tokenSkew = 30 * time.Second
 )
 
-// Post 发一次 POST 的 JSON 请求，返回值是信封 result 解成的 Res。
-func Post[Res, Req any](ctx context.Context, endpoint string, header http.Header, body Req) (*Res, error) {
+// Post 向指定对端发 POST（path 为完整业务路径）。
+func Post[Res, Req any](ctx context.Context, peer, path string, header http.Header, body Req) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", peer)
 	}
-	h, err := client.authHeader(ctx, header)
+	base, err := peerBase(peer)
 	if err != nil {
-		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", endpoint, err)
+		return nil, err
 	}
-	return ajax.Post[Res](ctx, endpoint, "", h, body)
+	h, err := client.authHeader(ctx, peer, header)
+	if err != nil {
+		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", peer, err)
+	}
+	return ajax.Post[Res](ctx, base+path, "", h, body)
 }
 
-// Get 发一次 GET，q 为 nil 表示不带查询串。
-func Get[Res any](ctx context.Context, endpoint string, header http.Header, q url.Values) (*Res, error) {
+// Get 向指定对端发 GET。
+func Get[Res any](ctx context.Context, peer, path string, header http.Header, q url.Values) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", peer)
 	}
-	h, err := client.authHeader(ctx, header)
+	base, err := peerBase(peer)
 	if err != nil {
-		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", endpoint, err)
+		return nil, err
 	}
+	h, err := client.authHeader(ctx, peer, header)
+	if err != nil {
+		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", peer, err)
+	}
+	endpoint := base + path
 	if len(q) > 0 {
 		endpoint += "?" + q.Encode()
 	}
 	return ajax.Get[Res](ctx, endpoint, "", h)
 }
 
-// Delete 发一次 DELETE：go-zero 的 delete 路由同样从 body 取参数。
-func Delete[Res, Req any](ctx context.Context, endpoint string, header http.Header, body Req) (*Res, error) {
+// Delete 向指定对端发 DELETE。
+func Delete[Res, Req any](ctx context.Context, peer, path string, header http.Header, body Req) (*Res, error) {
 	if client == nil {
-		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", endpoint)
+		return nil, fmt.Errorf("%s：Beaver 端点未初始化（remote/server.Init 未调用）", peer)
 	}
-	h, err := client.authHeader(ctx, header)
+	base, err := peerBase(peer)
 	if err != nil {
-		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", endpoint, err)
+		return nil, err
 	}
-	return ajax.Delete[Res](ctx, endpoint, "", h, body)
+	h, err := client.authHeader(ctx, peer, header)
+	if err != nil {
+		return nil, fmt.Errorf("%s：换取出站令牌失败: %w", peer, err)
+	}
+	return ajax.Delete[Res](ctx, base+path, "", h, body)
 }
 
-// authHeader 把调用方给的头复制一份，再补上 Authorization。
-func (c *Client) authHeader(ctx context.Context, header http.Header) (http.Header, error) {
-	bearer, err := c.bearerToken(ctx)
+func (c *Client) authHeader(ctx context.Context, peer string, header http.Header) (http.Header, error) {
+	bearer, err := c.bearerToken(ctx, peer)
 	if err != nil {
 		return nil, err
 	}
@@ -77,32 +83,53 @@ func (c *Client) authHeader(ctx context.Context, header http.Header) (http.Heade
 	return h, nil
 }
 
-// bearerToken 取本次请求要带的 Authorization 值，必要时先去换票。
-// 缓存到过期前 30 秒；锁住整个换票过程，让同时到达的一批请求只打一次 /token。
-func (c *Client) bearerToken(ctx context.Context) (string, error) {
+func (c *Client) bearerToken(ctx context.Context, peer string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.bearer != "" && time.Now().Before(c.expiresAt.Add(-tokenSkew)) {
-		return c.bearer, nil
+	if tok, ok := c.tokens[peer]; ok && tok.bearer != "" && time.Now().Before(tok.expiresAt.Add(-tokenSkew)) {
+		return tok.bearer, nil
 	}
-	tok, exp, err := c.exchange(ctx)
+	base, secret, err := peerCred(peer)
 	if err != nil {
 		return "", err
 	}
-	c.bearer, c.expiresAt = tok, exp
-	return tok, nil
-}
-
-// exchange 换密钥：凭据交给 token.go 的 GetToken 换一次票，这里只算过期时间。
-func (c *Client) exchange(ctx context.Context) (string, time.Time, error) {
-	token, expiresIn, err := GetToken(ctx, c.clientID, c.clientSecret)
+	token, expiresIn, err := GetToken(ctx, base, peer, c.clientID, secret)
 	if err != nil {
-		return "", time.Time{}, err
+		return "", err
 	}
-
 	ttl := tokenTTL
 	if expiresIn > 0 {
 		ttl = time.Duration(expiresIn) * time.Second
 	}
-	return "Bearer " + token, time.Now().Add(ttl), nil
+	bearer := "Bearer " + token
+	c.tokens[peer] = &cachedToken{bearer: bearer, expiresAt: time.Now().Add(ttl)}
+	return bearer, nil
+}
+
+func peerBase(peer string) (string, error) {
+	base, _, err := peerCred(peer)
+	return base, err
+}
+
+func peerCred(peer string) (baseURL, secret string, err error) {
+	switch peer {
+	case "account":
+		baseURL, secret = commonconfig.BeaverAccountUrl, commonconfig.BeaverAccountSecret
+	case "relation":
+		baseURL, secret = commonconfig.BeaverRelationUrl, commonconfig.BeaverRelationSecret
+	case "message":
+		baseURL, secret = commonconfig.BeaverMessageUrl, commonconfig.BeaverMessageSecret
+	case "asset":
+		baseURL, secret = commonconfig.BeaverAssetUrl, commonconfig.BeaverAssetSecret
+	case "notification":
+		baseURL, secret = commonconfig.BeaverNotificationUrl, commonconfig.BeaverNotificationSecret
+	case "platform":
+		baseURL, secret = commonconfig.BeaverPlatformUrl, commonconfig.BeaverPlatformSecret
+	default:
+		return "", "", fmt.Errorf("未知对端 %s", peer)
+	}
+	if baseURL == "" || secret == "" {
+		return "", "", fmt.Errorf("RemoteProxy.%s 缺少 BaseURL 或 ClientSecret", peer)
+	}
+	return baseURL, secret, nil
 }

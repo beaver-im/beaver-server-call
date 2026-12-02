@@ -1,5 +1,5 @@
 services:
-  call_api:
+  call:
     image: wsrh8888/call_api:3.0.4
     container_name: call_api
     network_mode: "host"
