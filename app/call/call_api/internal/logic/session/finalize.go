@@ -26,8 +26,8 @@ import (
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_models"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_models"
 	server "github.com/beaver-im/beaver-server-call/remote/server"
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
 

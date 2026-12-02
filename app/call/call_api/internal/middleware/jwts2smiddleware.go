@@ -6,7 +6,7 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/config"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/config"
 	calljwt "github.com/beaver-im/beaver-server-call/middleware/jwt"
 
 	"github.com/zeromicro/go-zero/rest"

@@ -30,7 +30,7 @@ import (
 	"fmt"
 
 	"github.com/beaver-im/beaver-server-call/core/coregorm"
-	"github.com/beaver-im/beaver-server-call/app/call_models"
+	"github.com/beaver-im/beaver-server-call/app/call/call_models"
 )
 
 const (

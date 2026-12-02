@@ -2,7 +2,7 @@
 
 给人顺着读、给 AI 按任务查。适用仓库：`beaver-server-call`。
 
-**定位**：Go / go-zero 通话服务；`app/call_api` 同时承载 HTTP 接入与原 RPC 编排，LiveKit 提供实时媒体。最后核验：2026-11-25。
+**定位**：Go / go-zero 通话服务；`app/call/call_api` 同时承载 HTTP 接入与原 RPC 编排，LiveKit 提供实时媒体。最后核验：2026-11-25。
 
 ## 结构标准
 

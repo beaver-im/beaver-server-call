@@ -25,10 +25,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/logic/session"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/types"
-	"github.com/beaver-im/beaver-server-call/app/call_models"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic/session"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/types"
+	"github.com/beaver-im/beaver-server-call/app/call/call_models"
 
 	"github.com/livekit/protocol/livekit"
 )

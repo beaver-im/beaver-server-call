@@ -20,42 +20,31 @@
 package handler
 
 import (
-	"bytes"
+	"github.com/beaver-im/beaver-server-call/common/response"
 	"errors"
-	"io"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/types"
 	"net/http"
 
-	"github.com/beaver-im/beaver-server-call/common/response"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/logic"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/types"
-
-	"github.com/livekit/protocol/auth"
-	"github.com/livekit/protocol/webhook"
+	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-func LiveKitWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	authProvider := auth.NewSimpleKeyProvider(
-		svcCtx.Config.LiveKit.ApiKey,
-		svcCtx.Config.LiveKit.ApiSecret,
-	)
-
+func GetTokenHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
+		var req types.GetCallTokenReq
+		if err := httpx.Parse(r, &req); err != nil {
 			response.Response(r, w, nil, err)
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
 
-		if _, err := webhook.ReceiveWebhookEvent(r, authProvider); err != nil {
-			response.Response(r, w, nil, errors.New("webhook签名验证失败"))
+		if req.RoomID == "" {
+			response.Response(r, w, nil, errors.New("RoomID不能为空"))
 			return
 		}
 
-		req := types.LiveKitWebhookReq{Body: body}
-		l := logic.NewLiveKitWebhookLogic(r.Context(), svcCtx)
-		resp, err := l.LiveKitWebhook(&req)
+		l := logic.NewGetTokenLogic(r.Context(), svcCtx)
+		resp, err := l.GetToken(&req)
 		response.Response(r, w, resp, err)
 	}
 }

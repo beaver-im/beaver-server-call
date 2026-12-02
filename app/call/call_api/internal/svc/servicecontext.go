@@ -25,8 +25,8 @@ import (
 	"github.com/beaver-im/beaver-server-call/core/coregorm"
 	"github.com/beaver-im/beaver-server-call/core/coreredis"
 	"github.com/beaver-im/beaver-server-call/core/corerocketmq"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/config"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/middleware"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/config"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/middleware"
 	"github.com/beaver-im/beaver-server-call/remote/server"
 
 	"github.com/go-redis/redis"

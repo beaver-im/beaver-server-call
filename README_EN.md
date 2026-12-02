@@ -14,7 +14,7 @@ Optional Value-Added Service: This repository is an independent, optional add-on
 
 [English](README_EN.md) | [中文](README.md)
 
-> For development and AI collaboration, read the [Chinese engineering handbook](docs/README.md) and [AGENTS.md](AGENTS.md). `.api` files under `app/call_api/api/` are the source of truth for HTTP contracts.
+> For development and AI collaboration, read the [Chinese engineering handbook](docs/README.md) and [AGENTS.md](AGENTS.md). `.api` files under `app/call/call_api/api/` are the source of truth for HTTP contracts.
 
 ---
 
@@ -100,10 +100,10 @@ go test ./...
 
 ### 3. Regenerate API Code
 
-`app/call_api/call_api.api` uses chained imports (`types.api → call.api → webhook.api`). After editing `.api` files:
+`app/call/call_api/call_api.api` uses chained imports (`types.api → call.api → webhook.api`). After editing `.api` files:
 
 ```bash
-cd app/call_api
+cd app/call/call_api
 goctl api go -api call_api.api -dir . --home ../../template
 ```
 

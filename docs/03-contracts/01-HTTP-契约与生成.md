@@ -4,7 +4,7 @@
 
 ## 总入口
 
-`app/call_api/call_api.api` 使用单链 import：
+`app/call/call_api/call_api.api` 使用单链 import：
 
 ```text
 types.api → call.api → webhook.api
@@ -12,7 +12,7 @@ types.api → call.api → webhook.api
 
 单链用于固定 goctl 生成顺序。新增业务契约必须插入链中的正确位置，不能改成无序多 import。
 
-在 `app/call_api/` 执行：
+在 `app/call/call_api/` 执行：
 
 ```sh
 goctl api go -api call_api.api -dir . --home ../../template

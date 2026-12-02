@@ -21,30 +21,24 @@ package handler
 
 import (
 	"github.com/beaver-im/beaver-server-call/common/response"
-	"errors"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/logic"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/types"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/types"
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-func AddMemberHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func InviteMemberHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.AddCallMemberReq
+		var req types.InviteCallMemberReq
 		if err := httpx.Parse(r, &req); err != nil {
 			response.Response(r, w, nil, err)
 			return
 		}
 
-		if req.RoomID == "" {
-			response.Response(r, w, nil, errors.New("RoomID不能为空"))
-			return
-		}
-
-		l := logic.NewAddMemberLogic(r.Context(), svcCtx)
-		resp, err := l.AddMember(&req)
+		l := logic.NewInviteMemberLogic(r.Context(), svcCtx)
+		resp, err := l.InviteMember(&req)
 		response.Response(r, w, resp, err)
 	}
 }

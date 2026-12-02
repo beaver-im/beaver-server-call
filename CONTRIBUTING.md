@@ -24,7 +24,7 @@ Check existing issues first to avoid duplicates, then open an issue with reprodu
 
 ### 💡 Suggesting Enhancements
 
-Open an issue describing the problem statement, proposed solution, and any impact on `app/call_api/api/*.api` contracts or LiveKit session handling.
+Open an issue describing the problem statement, proposed solution, and any impact on `app/call/call_api/api/*.api` contracts or LiveKit session handling.
 
 ### 🔧 Code Contributions
 
@@ -68,9 +68,9 @@ go test ./...
 ## 📝 Coding Standards
 
 - **Go Style**: Follow [Effective Go](https://golang.org/doc/effective_go.html), format with `gofmt`, and check with `go vet ./...`.
-- **Contract-First**: `.api` files under `app/call_api/api/` are the source of truth. Regenerate handler/routes/types using `--home ../../template` instead of hand-editing generated files:
+- **Contract-First**: `.api` files under `app/call/call_api/api/` are the source of truth. Regenerate handler/routes/types using `--home ../../template` instead of hand-editing generated files:
   ```bash
-  cd app/call_api
+  cd app/call/call_api
   goctl api go -api call_api.api -dir . --home ../../template
   ```
 - **Copyright Header**: Keep the MIT license header (`SPDX-License-Identifier: MIT`) on Go source files.

@@ -22,17 +22,17 @@ package handler
 import (
 	"github.com/beaver-im/beaver-server-call/common/response"
 	"errors"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/logic"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/types"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/types"
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-func GetParticipantsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func AddMemberHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.GetCallParticipantsReq
+		var req types.AddCallMemberReq
 		if err := httpx.Parse(r, &req); err != nil {
 			response.Response(r, w, nil, err)
 			return
@@ -43,8 +43,8 @@ func GetParticipantsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 
-		l := logic.NewGetParticipantsLogic(r.Context(), svcCtx)
-		resp, err := l.GetParticipants(&req)
+		l := logic.NewAddMemberLogic(r.Context(), svcCtx)
+		resp, err := l.AddMember(&req)
 		response.Response(r, w, resp, err)
 	}
 }

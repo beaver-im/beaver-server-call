@@ -1,6 +1,6 @@
 # Beaver Server Call — 海狸 IM 音视频通话服务
 
-> 开发与 AI 协作请先读 [中文工程手册](docs/README.md) 与 [AGENTS.md](AGENTS.md)：`.api` 是 HTTP 契约事实源，先改 `app/call_api/api/*.api`，再用本仓 `template/` 生成 handler/routes/types。
+> 开发与 AI 协作请先读 [中文工程手册](docs/README.md) 与 [AGENTS.md](AGENTS.md)：`.api` 是 HTTP 契约事实源，先改 `app/call/call_api/api/*.api`，再用本仓 `template/` 生成 handler/routes/types。
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.4-blue.svg)](VERSION)
@@ -100,10 +100,10 @@ go test ./...
 
 ### 3. 契约代码生成
 
-`app/call_api/call_api.api` 采用单链 import（`types.api → call.api → webhook.api`）。修改 `.api` 后，在 `app/call_api` 目录执行：
+`app/call/call_api/call_api.api` 采用单链 import（`types.api → call.api → webhook.api`）。修改 `.api` 后，在 `app/call/call_api` 目录执行：
 
 ```bash
-cd app/call_api
+cd app/call/call_api
 goctl api go -api call_api.api -dir . --home ../../template
 ```
 

@@ -18,4 +18,4 @@ RUN go mod tidy
 
 # ==================== CALL 相关服务 ====================
 # call_api（通话服务，21800）
-RUN go build -ldflags="-s -w" -o call_api/call app/call_api/call.go
+RUN go build -ldflags="-s -w" -o call_api/call app/call/call_api/call.go

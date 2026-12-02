@@ -25,9 +25,9 @@ import (
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/logic/session"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/types"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic/session"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/types"
 )
 
 type GetParticipantsLogic struct {

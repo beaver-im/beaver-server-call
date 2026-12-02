@@ -24,9 +24,9 @@ import (
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"flag"
 	"fmt"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/config"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/handler"
-	"github.com/beaver-im/beaver-server-call/app/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/config"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/handler"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"
