@@ -37,8 +37,8 @@ func TestLoad(t *testing.T) {
 	if got, want := BeaverAccountSecret, "sec-account"; got != want {
 		t.Errorf("BeaverAccountSecret = %q, want %q", got, want)
 	}
-	if got, want := AiSecret, "sec-agent"; got != want {
-		t.Errorf("AiSecret = %q, want %q", got, want)
+	if got, want := AgentSecret, "sec-agent"; got != want {
+		t.Errorf("AgentSecret = %q, want %q", got, want)
 	}
 	if BeaverMessageUrl != "" || SocialUrl != "" {
 		t.Errorf("unconfigured should stay empty")

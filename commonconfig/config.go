@@ -66,14 +66,14 @@ var (
 	BeaverNotificationSecret string
 	BeaverPlatformSecret     string
 
-	AiUrl            string
+	AgentUrl            string
 	OpenUrl          string
 	SocialUrl        string
 	DocUrl           string
 	ObservabilityUrl string
 	PushUrl          string
 
-	AiSecret            string
+	AgentSecret            string
 	OpenSecret          string
 	SocialSecret        string
 	DocSecret           string
@@ -97,14 +97,14 @@ func Load(p RemoteProxy) {
 	BeaverNotificationSecret = p.Notification.ClientSecret
 	BeaverPlatformSecret = p.Platform.ClientSecret
 
-	AiUrl = p.Agent.BaseURL
+	AgentUrl = p.Agent.BaseURL
 	OpenUrl = p.Open.BaseURL
 	SocialUrl = p.Social.BaseURL
 	DocUrl = p.Doc.BaseURL
 	ObservabilityUrl = p.Observability.BaseURL
 	PushUrl = p.Push.BaseURL
 
-	AiSecret = p.Agent.ClientSecret
+	AgentSecret = p.Agent.ClientSecret
 	OpenSecret = p.Open.ClientSecret
 	SocialSecret = p.Social.ClientSecret
 	DocSecret = p.Doc.ClientSecret
