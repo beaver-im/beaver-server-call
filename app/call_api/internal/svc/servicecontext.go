@@ -79,7 +79,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	// A 主体核心能力统一走 S2S 出站客户端（跨团队必须走 API，不走 etcd gRPC）。
 	// logic 直接用包级函数（server.UserListInfo / ai.CreateAgent），svc 不持有任何客户端。
-	server.Init(c.Name, commonconfig.TeamSecret("beaver"))
+	server.Init(c.Name+"_api", commonconfig.TeamSecret("beaver"))
 
 	return &ServiceContext{
 		Config:   c,

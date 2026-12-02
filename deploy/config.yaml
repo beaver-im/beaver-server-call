@@ -13,9 +13,9 @@
 #
 # ★ S2S 密钥跨仓配对铁律（改任何一个都必须同步对端仓，否则验签失败）:
 #   - 命名 beaver-s2s-{签发方}-{接收方}-{32hex}：签发方持有验票密钥/注册表，接收方持凭据换票
-#   - S2S.Secret = beaver-s2s-call-*：call 自己签发、用于本仓入站验票，不与网关共享
+#   - S2S.Secret = beaver-s2s-call_api-*：call 自己签发、用于本仓入站验票，不与网关共享
 #   - call_api 只验票、不提供 client_credentials 换票端点，故不配置 S2S.Clients
-#   - RemoteProxy.Beaver.ClientSecret = beaver-s2s-core-call-*：core 签发、call_api 持有，用于打 A 主体网关
+#   - RemoteProxy.Beaver.ClientSecret = beaver-s2s-account_api-call_api-*：core 签发、call_api 持有，用于打 A 主体网关
 #   - 出站统一走 RemoteProxy.Beaver 的 client_credentials 换票，不持有对端团队的验票密钥
 
 rules:
@@ -76,7 +76,7 @@ rules:
 
     # core 团队签发
     core:
-      - name: core 签发给 call_api（RemoteProxy.Beaver.ClientSecret）
+      - name: core 签发给 call（RemoteProxy.Beaver.ClientSecret）
         key: CORE_CALL
         old: "REPLACE_ME_OLD_12"
         new: "REPLACE_ME_NEW_12"
