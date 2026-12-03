@@ -60,9 +60,9 @@ rules:
 
   # ========== 密钥 ==========
   jwt:
-    - name: JWT 开放平台开发者票（本服务签发、网关 AuthOpen 验票）
+    - name: JWT 开放平台开发者票（本服务签发、网关 Auth.Developer 验票）
       key: JWT_OPEN
-      section: Auth
+      section: Developer
       old: "REPLACE_ME_OLD_10"
       new: "REPLACE_ME_NEW_10"
 

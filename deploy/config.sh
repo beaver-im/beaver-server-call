@@ -284,7 +284,7 @@ def replace_rule(text, rule):
     if not section:
         return text.replace(old, new)
     lines = text.splitlines(keepends=True)
-    # 找段标题行（顶格或缩进的 "AuthBeaver:" 形式）
+    # 找段标题行（顶格或缩进的 "User:" / "Developer:" / "Admin:" 形式）
     sec_idx = None
     for i, line in enumerate(lines):
         if re.match(r"^\s*" + re.escape(section) + r"\s*:\s*(?:#.*)?$", line.rstrip("\r\n")):
