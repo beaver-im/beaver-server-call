@@ -1,6 +1,6 @@
 Name: call
 Host: 0.0.0.0
-Port: 21800 
+Port: 21800
 
 # 数据库配置
 Mysql:
@@ -20,13 +20,12 @@ Log:
 
 Etcd: 127.0.0.1:2379
 
-# LiveKit 核心配置 (这是新增的)
+# LiveKit 核心配置
 LiveKit:
   Host: http://127.0.0.1:7880 # 你的 LiveKit Server 地址
   ApiKey: devkey             # 必须与 livekit.yaml 一致
   ApiSecret: apisecret_32char_standard_12345678 # 必须与 livekit.yaml 一致
 
-# 依赖的其他微服务 RPC
 # RemoteProxy 按服务扁平登记：每个对端各自一把 ClientSecret（issuer-caller）。
 RemoteProxy:
   account:
@@ -41,3 +40,16 @@ RemoteProxy:
   notification:
     BaseURL: http://127.0.0.1:21000
     ClientSecret: beaver-s2s-notification-call-d187109b8dc4f8315b9df391ee1b787f
+
+# 北向：JWKS 验网关 ES256 断言（公钥材料，可公开；轮换时 JWKS 可挂多 kid）。
+Assertion:
+  Issuer: beaver-gateway
+  JWKS: |
+    {"keys":[{"alg":"ES256","crv":"P-256","kid":"gateway-2026-11","kty":"EC","use":"sig","x":"46Jx5dTVRu4EQsot-rtD1lBS302SYrVJ7EJsHblRtig","y":"wEbsT3a7M4uWO7nZLxM4tHCx9-QN-MnZAOn1jyqC6Zw"}]}
+# S2S 入站验票密钥（call_api 只验票、不签发机器票，没有 client_credentials 注册表），fail-closed。
+S2S:
+  Secret: beaver-s2s-call-1e6b4d9a7c2f8053b6e1a9d4c7f28305
+RocketMQ:
+  Addr: 127.0.0.1:9876
+  AccessKey: rootuser
+  SecretKey: '123456a'
