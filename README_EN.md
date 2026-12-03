@@ -14,7 +14,7 @@ Optional Value-Added Service: This repository is an independent, optional add-on
 
 [English](README_EN.md) | [中文](README.md)
 
-> For development and AI collaboration, read the [Chinese engineering handbook](docs/README.md) and [AGENTS.md](AGENTS.md). `.api` files under `app/call_api/api/` are the source of truth for HTTP contracts.
+> For development and AI collaboration, read the [Chinese engineering handbook](docs/README.md) and [AGENTS.md](AGENTS.md). `.api` files under `app/call/call_api/api/` are the source of truth for HTTP contracts.
 
 ---
 
@@ -100,10 +100,10 @@ go test ./...
 
 ### 3. Regenerate API Code
 
-`app/call_api/call_api.api` uses chained imports (`types.api → call.api → webhook.api`). After editing `.api` files:
+`app/call/call_api/call_api.api` uses chained imports (`types.api → call.api → webhook.api`). After editing `.api` files:
 
 ```bash
-cd app/call_api
+cd app/call/call_api
 goctl api go -api call_api.api -dir . --home ../../template
 ```
 
@@ -125,7 +125,7 @@ goctl api go -api call_api.api -dir . --home ../../template
 | | beaver-web-oauth | [GitHub](https://github.com/beaver-im/beaver-web-oauth) | OAuth login portal |
 | Server Subrepos | beaver-server-call | [GitHub](https://github.com/beaver-im/beaver-server-call) | Audio/video call service (this repo) |
 | | beaver-server-ai | [GitHub](https://github.com/beaver-im/beaver-server-ai) | AI Agent service (Python) |
-| | beaver-server-backend | [GitHub](https://github.com/beaver-im/beaver-server-backend) | Admin APIs (`backend_admin`) |
+| | beaver-server-backend | [GitHub](https://github.com/beaver-im/beaver-server-backend) | Admin APIs (`admin_api`) |
 | | beaver-server-observability | [GitHub](https://github.com/beaver-im/beaver-server-observability) | Logging & observability service |
 | | beaver-server-online | [GitHub](https://github.com/beaver-im/beaver-server-online) | Online docs (HTTP + Yjs WS) |
 | | beaver-server-open | [GitHub](https://github.com/beaver-im/beaver-server-open) | Open platform & bots |

@@ -13,11 +13,11 @@ for dir in "$SCRIPT_DIR"/*; do
     echo "=== Starting $(basename "$dir") ==="
     cd "$dir" || { echo "Failed to navigate to directory: $dir"; continue; }
 
-    docker-compose down
-    docker-compose rm -f
-    docker-compose pull
-    docker-compose build
-    docker-compose up -d
+    docker compose down
+    docker compose rm -f
+    docker compose pull
+    docker compose build
+    docker compose up -d
 
     echo "=== $(basename "$dir") started ==="
     sleep 2

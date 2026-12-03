@@ -4,8 +4,8 @@
 
 ## 项目边界
 
-- 本仓是 Go / go-zero 通话独立仓，模块名 `github.com/beaver-im/beaver-server-call`；业务进程为 `app/call_api`。
-- `.api` 是 HTTP 契约事实源。先改 `app/call_api/api/*.api`，用本仓 `template/` 生成，再写 logic；不手写等价 handler/routes/types。
+- 本仓是 Go / go-zero 通话独立仓，模块名 `github.com/beaver-im/beaver-server-call`；业务进程为 `app/call/call_api`。
+- `.api` 是 HTTP 契约事实源。先改 `app/call/call_api/api/*.api`，用本仓 `template/` 生成，再写 logic；不手写等价 handler/routes/types。
 - 原 `call_rpc` 已并入 `call_api`，当前没有 zrpc 客户端。HTTP 编排直接使用本进程 DB、Redis、RocketMQ。
 - 业务路由前缀为 `/beaver-call/api/call/call/v1/`；`call.api` 挂 `JwtS2s`，`webhook_public` 是 LiveKit 回调公开面。
 - 本仓独占 `beaver_call`。禁止跨库 SQL/JOIN/事务、持有他服务 DSN 或引用他仓 model；A 主体能力经 `RemoteProxy.Beaver` 的 gateway_api 出站。
@@ -17,7 +17,7 @@
 - 仓根 `main.go -db` 是独立数据库初始化入口，使用源码内本地 DSN；不是业务进程，不得对共享环境运行。
 - 修改前检查暂存、未暂存和未跟踪差异；不覆盖他人工作，不擅自暂存、提交、推送、还原。
 - 不读取或输出真实密钥、DSN、Token 和用户隐私；部署、迁移、启动、压测另行授权。
-- Go 文件保留 `beaver-server-header-v1` 完整双语版权头；日志 `text` 用中文，结构化数据放 `data`。
+- Go 文件保留完整双语版权头（`SPDX-License-Identifier: MIT`）；日志 `text` 用中文，结构化数据放 `data`。
 
 ## 任务入口
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 配置变量
-REGISTRY_URL="wsrh8888"
+REGISTRY_URL="ghcr.io/beaver-im"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 

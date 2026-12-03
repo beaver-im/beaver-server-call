@@ -1,6 +1,6 @@
 # Beaver Server Call — 海狸 IM 音视频通话服务
 
-> 开发与 AI 协作请先读 [中文工程手册](docs/README.md) 与 [AGENTS.md](AGENTS.md)：`.api` 是 HTTP 契约事实源，先改 `app/call_api/api/*.api`，再用本仓 `template/` 生成 handler/routes/types。
+> 开发与 AI 协作请先读 [中文工程手册](docs/README.md) 与 [AGENTS.md](AGENTS.md)：`.api` 是 HTTP 契约事实源，先改 `app/call/call_api/api/*.api`，再用本仓 `template/` 生成 handler/routes/types。
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.4-blue.svg)](VERSION)
@@ -100,10 +100,10 @@ go test ./...
 
 ### 3. 契约代码生成
 
-`app/call_api/call_api.api` 采用单链 import（`types.api → call.api → webhook.api`）。修改 `.api` 后，在 `app/call_api` 目录执行：
+`app/call/call_api/call_api.api` 采用单链 import（`types.api → call.api → webhook.api`）。修改 `.api` 后，在 `app/call/call_api` 目录执行：
 
 ```bash
-cd app/call_api
+cd app/call/call_api
 goctl api go -api call_api.api -dir . --home ../../template
 ```
 
@@ -125,7 +125,7 @@ goctl api go -api call_api.api -dir . --home ../../template
 | | beaver-web-oauth | [GitHub](https://github.com/beaver-im/beaver-web-oauth) | OAuth 授权登录 |
 | 服务端子包 | beaver-server-call | [GitHub](https://github.com/beaver-im/beaver-server-call) | 音视频通话服务（本仓库） |
 | | beaver-server-ai | [GitHub](https://github.com/beaver-im/beaver-server-ai) | AI Agent 服务（Python） |
-| | beaver-server-backend | [GitHub](https://github.com/beaver-im/beaver-server-backend) | 后台管理接口 `backend_admin` |
+| | beaver-server-backend | [GitHub](https://github.com/beaver-im/beaver-server-backend) | 后台管理接口 `admin_api` |
 | | beaver-server-observability | [GitHub](https://github.com/beaver-im/beaver-server-observability) | 日志与可观测性服务 |
 | | beaver-server-online | [GitHub](https://github.com/beaver-im/beaver-server-online) | 在线文档服务（HTTP + Yjs WS） |
 | | beaver-server-open | [GitHub](https://github.com/beaver-im/beaver-server-open) | 开放平台 / 机器人服务 |

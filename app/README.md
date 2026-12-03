@@ -5,11 +5,11 @@
 ## 目录
 
 ```text
-app/call_api/
+app/call/call_api/
   api/                        # call.api / webhook.api / types.api
   internal/logic/             # HTTP 接口业务（handler 已校验入参）
   internal/logic/session/     # 通话编排：create / get / participants / finalize / 状态更新
-app/call_models/              # 本域库表（call_sessions / call_participants）
+app/call/call_models/              # 本域库表（call_sessions / call_participants）
 remote/server/                # 跨仓 S2S 客户端（beaver-server）
 ```
 

@@ -12,7 +12,7 @@ for dir in "$SCRIPT_DIR"/*; do
 
     echo "=== Stopping $name ==="
     cd "$dir" || { echo "Failed to navigate to directory: $dir"; continue; }
-    docker-compose down
+    docker compose down
     echo "=== $name stopped ==="
     sleep 1
 done

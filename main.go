@@ -15,8 +15,6 @@
  * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
- *
- * beaver-server-header-v1
  */
 
 // Package main beaver-call 独立仓数据库初始化入口。
@@ -32,7 +30,7 @@ import (
 	"fmt"
 
 	"github.com/beaver-im/beaver-server-call/core/coregorm"
-	"github.com/beaver-im/beaver-server-call/app/call_models"
+	"github.com/beaver-im/beaver-server-call/app/call/call_models"
 )
 
 const (
