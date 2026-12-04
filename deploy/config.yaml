@@ -13,8 +13,17 @@
 rules:
   etcd:
     - name: Etcd 地址（宿主 2379:2379）
-      old: "Etcd: 127.0.0.1:2379"
+      old: "- 127.0.0.1:2379"
       new: "REPLACE_ME_ETCD_01"
+    - name: Etcd 用户名
+      old: "User: beaver"
+      new: "REPLACE_ME_ETCD_02"
+    - name: Etcd 密码
+      old: "Pass: 'beaver123456'"
+      new: "REPLACE_ME_ETCD_03"
+    - name: API 监听 + 注册地址（填本机 WireGuard IP）
+      old: "Host: 0.0.0.0"
+      new: "REPLACE_ME_BIND_HOST"
 
   mysql:
     - name: MySQL DSN（root 密码 + 宿主映射端口 42718；库 beaver_call 不变）

@@ -18,7 +18,11 @@ Log:
   TimeFormat: 2006-01-02T15:04:05
   Stat: false
 
-Etcd: 127.0.0.1:2379
+Etcd:
+  Hosts:
+  - 127.0.0.1:2379
+  User: beaver
+  Pass: 'beaver123456'
 
 # LiveKit 核心配置
 LiveKit:

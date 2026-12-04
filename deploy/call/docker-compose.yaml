@@ -6,5 +6,5 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./call_api.yaml:/etc/config.yaml:ro
-    restart: "no"
+    restart: unless-stopped
     pull_policy: always

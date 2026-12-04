@@ -32,8 +32,8 @@ import (
 )
 
 // 获取服务地址
-func GetServiceAddr(etcdAddr string, serviceName string) string {
-	client, err := initEtcd(etcdAddr)
+func GetServiceAddr(etcdAddrs []string, user, pass, serviceName string) string {
+	client, err := initEtcd(etcdAddrs, user, pass)
 	if err != nil {
 		logx.Errorf("初始化etcd客户端失败: %v", err)
 		return ""
@@ -66,11 +66,16 @@ func GetServiceAddr(etcdAddr string, serviceName string) string {
 }
 
 // 初始化etcd客户端
-func initEtcd(etcdAddr string) (*clientv3.Client, error) {
-	client, err := clientv3.New(clientv3.Config{
-		Endpoints:   []string{etcdAddr},
+func initEtcd(etcdAddrs []string, user, pass string) (*clientv3.Client, error) {
+	cfg := clientv3.Config{
+		Endpoints:   etcdAddrs,
 		DialTimeout: 5 * time.Second,
-	})
+	}
+	if user != "" {
+		cfg.Username = user
+		cfg.Password = pass
+	}
+	client, err := clientv3.New(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +83,7 @@ func initEtcd(etcdAddr string) (*clientv3.Client, error) {
 }
 
 // 注册服务地址到etcd，并设置租约
-func DeliveryAddress(etcdAddr string, serviceName string, addr string) {
+func DeliveryAddress(etcdAddrs []string, user, pass, serviceName, addr string) {
 	list := strings.Split(addr, ":")
 	if len(list) != 2 {
 		logx.Error("addr格式错误")
@@ -90,23 +95,23 @@ func DeliveryAddress(etcdAddr string, serviceName string, addr string) {
 		addr = strings.ReplaceAll(addr, "0.0.0.0", ip)
 	}
 
-	client, err := initEtcd(etcdAddr)
+	client, err := initEtcd(etcdAddrs, user, pass)
 	if err != nil {
 		logx.Error("初始化etcd客户端失败", err)
 		return
 	}
 	defer client.Close()
 
-	err = registerServiceWithRetry(client, etcdAddr, serviceName, addr)
+	err = registerServiceWithRetry(client, etcdAddrs, user, pass, serviceName, addr)
 	if err != nil {
 		logx.Error("服务注册失败", err)
 	}
 }
 
 // 注册服务，并在失败时自动重试
-func registerServiceWithRetry(client *clientv3.Client, etcdAddr, serviceName, addr string) error {
+func registerServiceWithRetry(client *clientv3.Client, etcdAddrs []string, user, pass, serviceName, addr string) error {
 	for {
-		err := registerService(client, etcdAddr, serviceName, addr)
+		err := registerService(client, etcdAddrs, user, pass, serviceName, addr)
 		if err == nil {
 			return nil
 		}
@@ -116,7 +121,7 @@ func registerServiceWithRetry(client *clientv3.Client, etcdAddr, serviceName, ad
 }
 
 // 注册服务到etcd，并设置租约
-func registerService(client *clientv3.Client, etcdAddr, serviceName, addr string) error {
+func registerService(client *clientv3.Client, etcdAddrs []string, user, pass, serviceName, addr string) error {
 	// 创建租约，TTL为10秒
 	resp, err := client.Grant(context.Background(), 10)
 	if err != nil {
@@ -142,24 +147,24 @@ func registerService(client *clientv3.Client, etcdAddr, serviceName, addr string
 	}
 	fmt.Println("续约通道:", ch)
 
-	go keepAliveService(client, etcdAddr, serviceName, addr, ch)
+	go keepAliveService(client, etcdAddrs, user, pass, serviceName, addr, ch)
 
 	return nil
 }
 
 // 处理服务续约
-func keepAliveService(client *clientv3.Client, etcdAddr, serviceName, addr string, ch <-chan *clientv3.LeaseKeepAliveResponse) {
+func keepAliveService(client *clientv3.Client, etcdAddrs []string, user, pass, serviceName, addr string, ch <-chan *clientv3.LeaseKeepAliveResponse) {
 	for {
 		select {
 		case ka, ok := <-ch:
 			if !ok {
 				logx.Error("续约频道关闭")
-				reconnectEtcd(client, etcdAddr, serviceName, addr)
+				reconnectEtcd(client, etcdAddrs, user, pass, serviceName, addr)
 				return
 			}
 			if ka == nil {
 				logx.Error("租约失效")
-				reconnectEtcd(client, etcdAddr, serviceName, addr)
+				reconnectEtcd(client, etcdAddrs, user, pass, serviceName, addr)
 				return
 			} else {
 				// logx.Infof("续约成功: lease ID=%d", ka.ID)
@@ -169,12 +174,12 @@ func keepAliveService(client *clientv3.Client, etcdAddr, serviceName, addr strin
 }
 
 // 重新建立连接并注册服务
-func reconnectEtcd(client *clientv3.Client, etcdAddr, serviceName, addr string) {
+func reconnectEtcd(client *clientv3.Client, etcdAddrs []string, user, pass, serviceName, addr string) {
 	logx.Info("尝试重新连接etcd并注册服务")
 	client.Close()
 
 	for {
-		newClient, err := initEtcd(etcdAddr)
+		newClient, err := initEtcd(etcdAddrs, user, pass)
 		if err == nil {
 			client = newClient
 			break
@@ -183,5 +188,5 @@ func reconnectEtcd(client *clientv3.Client, etcdAddr, serviceName, addr string) 
 		time.Sleep(2 * time.Second)
 	}
 
-	registerServiceWithRetry(client, etcdAddr, serviceName, addr)
+	registerServiceWithRetry(client, etcdAddrs, user, pass, serviceName, addr)
 }
