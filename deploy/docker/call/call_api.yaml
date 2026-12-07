@@ -1,4 +1,4 @@
-Name: call
+﻿Name: call
 Host: 0.0.0.0
 Port: 21800
 
@@ -21,8 +21,8 @@ Log:
 Etcd:
   Hosts:
   - 127.0.0.1:2379
-  User: beaver
-  Pass: 'beaver123456'
+  User: root
+  Pass: 'root123456'
 
 # LiveKit 核心配置
 LiveKit:

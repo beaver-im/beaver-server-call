@@ -25,6 +25,7 @@ import (
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/config"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/handler"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
+	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/common/etcd"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog"
 
@@ -47,7 +48,7 @@ func main() {
 	ctx := svc.NewServiceContext(c)
 	handler.RegisterHandlers(server, ctx)
 
-	etcd.DeliveryAddress(c.Etcd.Addrs(), c.Etcd.User, c.Etcd.Pass, c.Name, fmt.Sprintf("%s:%d", c.Host, c.Port), c.AdvertiseHost)
+	etcd.DeliveryAddress(c.Etcd.Addrs(), c.Etcd.User, c.Etcd.Pass, commonconfig.HTTPDiscoveryName(c.Name), fmt.Sprintf("%s:%d", c.Host, c.Port))
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
 	server.Start()
