@@ -27,6 +27,7 @@ import (
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
 	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/common/etcd"
+	httpMiddleware "github.com/beaver-im/beaver-server-call/common/middleware/http"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog"
 
 	"github.com/zeromicro/go-zero/core/conf"
@@ -40,10 +41,13 @@ func main() {
 
 	var c config.Config
 	conf.MustLoad(*configFile, &c)
+
 	beaverlog.InitFromConf(c.RestConf.ServiceConf)
 
 	server := rest.MustNewServer(c.RestConf)
 	defer server.Stop()
+
+	server.Use(httpMiddleware.TraceMiddleware)
 
 	ctx := svc.NewServiceContext(c)
 	handler.RegisterHandlers(server, ctx)
