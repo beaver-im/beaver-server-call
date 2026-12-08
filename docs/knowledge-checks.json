@@ -12,5 +12,7 @@
   ],
   "chapters": ["01-architecture", "02-layout", "03-contracts", "04-data", "05-build", "06-decisions"],
   "tocExempt": [],
-  "requiredPaths": ["AGENTS.md", "go.mod", "main.go", "app/call/call_api/call.go", "app/call/call_api/call_api.api", "app/call/call_api/api/call.api", "app/call/call_api/api/webhook.api", "app/call/call_api/internal/svc/servicecontext.go", "app/call/call_api/etc/call.yaml", "app/call/call_models", "remote/server", "types/remote/server", "commonconfig", "template", "deploy/call/docker-compose.yaml", "scripts/check-knowledge.mjs"]
+  "requiredPaths": ["AGENTS.md", "go.mod", "main.go", "app/call/call_api/call.go", "app/call/call_api/call_api.api", "app/call/call_api/api/call.api", "app/call/call_api/api/webhook.api", "app/call/call_api/internal/svc/servicecontext.go", "app/call/call_api/etc/call.yaml", "app/call/call_models", "remote/server", "types/remote/server", "commonconfig", "template", "deploy/docker/docker-compose.yaml",
+    "deploy/docker/call/call_api.yaml",
+    "deploy/k8s/call.yaml", "scripts/check-knowledge.mjs"]
 }

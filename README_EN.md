@@ -66,7 +66,7 @@ beaver-server-call/
 ├── types/                     # Outbound request/response DTOs
 ├── utils/                     # Logging (beaverlog), JWT, S2S helpers
 ├── template/                  # Custom goctl templates
-├── deploy/                    # Dockerfile, Compose, and deploy scripts
+├── deploy/                    # docker/ (compose kit) and k8s/ (manifests)
 ├── build/                     # Build and local start scripts
 ├── docs/                      # Engineering handbook (Chinese)
 ├── scripts/                   # Handbook validation scripts

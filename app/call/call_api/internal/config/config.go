@@ -29,7 +29,7 @@ type Config struct {
 	Mysql struct {
 		DataSource string
 	}
-	Etcd  string
+	Etcd  commonconfig.EtcdConf
 	Redis struct {
 		Addr     string
 		Password string

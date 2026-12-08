@@ -19,7 +19,8 @@
 | `remote/server/`、`types/remote/server/` | A 主体出站 S2S | 不按内部域拆 BaseURL |
 | `commonconfig/` | 出站注册表 | Load 灌地址，Init 灌凭据 |
 | `template/` | goctl 模板 | 从服务目录用 `../../template` |
-| `deploy/call/` | Docker、yaml、compose | 环境操作需授权 |
+| `deploy/docker/` | Dockerfile、根 compose、按域 yaml、config 规则与 start/stop/update | 环境操作需授权 |
+| `deploy/k8s/` | Kubernetes 清单（namespace / ConfigMap / Secret / Deployment+Service） | 草稿态，apply 前需渲染占位符 |
 | `scripts/check-knowledge.mjs` | 文档只读校验 | 不编译、不测试 |
 | `docs/` | 工程手册与 ADR | 不放需求与流水账 |
 
@@ -27,5 +28,5 @@
 
 - 加通话接口：`api/call.api` → 总入口 import → 生成物 → `internal/logic/`。
 - 加状态变化：先看 `logic/session/` 与 `app/call/call_models/`，再决定表和事件。
-- 查启动失败：`call.go` → `config.Config` → `svc.NewServiceContext` → `deploy/call/`。
+- 查启动失败：`call.go` → `config.Config` → `svc.NewServiceContext` → `deploy/docker/call/`。
 - 查回调问题：`webhook.api` → `internal/logic/livekitwebhooklogic.go` → 会话状态操作。

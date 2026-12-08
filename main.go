@@ -21,24 +21,31 @@
 //
 // 用法：go run main.go -db
 //
-// 对齐 beaver-server/main.go：本仓只负责自己的库 beaver_call，
-// 只做建库与本域表结构初始化，不承载任何业务启停逻辑。
+// 只做建库、表结构初始化，不承载任何业务启停逻辑；
+// call_api 进程启动不跑迁移。
 package main
 
 import (
 	"flag"
 	"fmt"
 
-	"github.com/beaver-im/beaver-server-call/core/coregorm"
 	"github.com/beaver-im/beaver-server-call/app/call/call_models"
+	"github.com/beaver-im/beaver-server-call/core/coregorm"
+	"gorm.io/gorm"
 )
 
 const (
-	// 与 app/call_*/etc/*.yaml、deploy/call_*/*.yaml 的 Mysql.DataSource 一致
-	serverDSN  = "root:123456@tcp(127.0.0.1:3306)/?charset=utf8mb4&parseTime=True&loc=Local"
-	callDSN    = "root:123456@tcp(127.0.0.1:3306)/beaver_call?charset=utf8mb4&parseTime=True&loc=Local"
+	// 本地初始化连接凭据：要连别的实例时自己替换这两行
+	mysqlUser = "root:123456"
+	mysqlAddr = "127.0.0.1:3306"
+	// callDBName 本仓独占库（通话域）
 	callDBName = "beaver_call"
 )
+
+// dbDSN 按库名拼出完整连接串；dbName 为空时连接实例本身（用于 CREATE DATABASE）
+func dbDSN(dbName string) string {
+	return fmt.Sprintf("%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local", mysqlUser, mysqlAddr, dbName)
+}
 
 type Options struct {
 	DB bool
@@ -54,22 +61,44 @@ func main() {
 		return
 	}
 
-	serverDB := coregorm.InitGorm(serverDSN)
-	if err := serverDB.Exec("CREATE DATABASE IF NOT EXISTS `" + callDBName + "` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error; err != nil {
-		fmt.Printf("创建数据库 %s 失败: %v\n", callDBName, err)
-		return
+	// 建库：先连实例本身（不带库名）
+	serverDB := coregorm.InitGorm(dbDSN(""))
+
+	databases := []string{
+		callDBName,
+	}
+	for _, name := range databases {
+		if err := serverDB.Exec("CREATE DATABASE IF NOT EXISTS `" + name + "` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error; err != nil {
+			fmt.Printf("创建数据库 %s 失败: %v\n", name, err)
+			return
+		}
 	}
 
-	db := coregorm.InitGorm(callDSN)
-	db.Exec("SET FOREIGN_KEY_CHECKS = 0")
-	if err := db.AutoMigrate(
-		&call_models.CallSession{},
-		&call_models.CallParticipant{},
-	); err != nil {
-		fmt.Printf("%s 表结构生成失败: %v\n", callDBName, err)
-		return
+	migrations := []struct {
+		name string
+		run  func(*gorm.DB) error
+	}{
+		{
+			name: callDBName,
+			run: func(db *gorm.DB) error {
+				return db.AutoMigrate(
+					&call_models.CallSession{},
+					&call_models.CallParticipant{},
+				)
+			},
+		},
 	}
-	db.Exec("SET FOREIGN_KEY_CHECKS = 1")
-	fmt.Printf("%s 表结构生成成功\n", callDBName)
+
+	for _, m := range migrations {
+		db := coregorm.InitGorm(dbDSN(m.name))
+		db.Exec("SET FOREIGN_KEY_CHECKS = 0")
+		if err := m.run(db); err != nil {
+			fmt.Printf("%s 表结构生成失败: %v\n", m.name, err)
+			return
+		}
+		db.Exec("SET FOREIGN_KEY_CHECKS = 1")
+		fmt.Printf("%s 表结构生成成功\n", m.name)
+	}
+
 	fmt.Println("所有库表结构生成完成")
 }

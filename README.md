@@ -66,7 +66,7 @@ beaver-server-call/
 ├── types/                     # remote 请求与响应 DTO
 ├── utils/                     # 日志（beaverlog）、JWT、S2S 等工具
 ├── template/                  # 本仓定制 goctl 代码生成模板
-├── deploy/                    # Dockerfile、Compose 与配置脚本
+├── deploy/                    # docker/（compose 套件）与 k8s/（K8s 清单）
 ├── build/                     # 构建与本地启动脚本
 ├── docs/                      # 工程手册（6 章 + 目录 / 术语）
 ├── scripts/                   # 文档一致性检查脚本
