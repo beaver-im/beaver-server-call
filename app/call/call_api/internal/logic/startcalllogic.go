@@ -58,7 +58,7 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 	if conversation.GetConversationType(convID) != int(req.CallType) {
 		return nil, errors.New("通话类型与会话类型不匹配")
 	}
-	members, err := session.ConversationMemberSet(l.ctx, convID)
+	members, err := session.ConversationMemberSet(l.ctx, l.svcCtx, convID)
 	if err != nil {
 		return nil, err
 	}

@@ -21,7 +21,9 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
 	"github.com/beaver-im/beaver-server-call/app/call/call_models"
@@ -29,8 +31,13 @@ import (
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
 )
 
+const (
+	convMemberCacheKeyPrefix = "call:conv_members:"
+	convMemberCacheTTL       = 10 * time.Second
+)
+
 // Load 读取通话会话，并对振铃超时做幂等兜底结单。
-// 兜底的意义：内存定时器随进程重启丢失，任何后续请求进来都能把悬挂的会话收口。
+// 延迟队列是主驱动；任意请求读路径仍提供兜底，避免队列短暂不可用时会话悬挂。
 func Load(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (*Session, error) {
 	sess, err := Get(ctx, svcCtx, roomID)
 	if err != nil {
@@ -66,11 +73,27 @@ func Reconcile(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session) {
 	_ = Finalize(ctx, svcCtx, sess.RoomID, status)
 }
 
-// ConversationMemberSet 从 message 域 S2S 面取会话权威成员集合；失败即拒绝（fail-closed）。
-func ConversationMemberSet(ctx context.Context, convID string) (map[string]struct{}, error) {
+// ConversationMemberSet 取会话成员集合：10 秒 Redis 短缓存，未命中走 message 域 S2S；
+// S2S 失败即拒绝（fail-closed），不使用过期缓存兜底。
+func ConversationMemberSet(ctx context.Context, svcCtx *svc.ServiceContext, convID string) (map[string]struct{}, error) {
+	key := convMemberCacheKeyPrefix + convID
+	if raw, err := svcCtx.Redis.Get(key).Bytes(); err == nil {
+		var ids []string
+		if json.Unmarshal(raw, &ids) == nil {
+			set := make(map[string]struct{}, len(ids))
+			for _, uid := range ids {
+				set[uid] = struct{}{}
+			}
+			return set, nil
+		}
+	}
+
 	res, err := server.GetConversationMemberIDs(ctx, nil, &servertype.GetConversationMemberIDsReq{ConversationID: convID})
 	if err != nil || res == nil {
 		return nil, errors.New("查询会话成员失败")
+	}
+	if raw, err := json.Marshal(res.UserIDs); err == nil {
+		_ = svcCtx.Redis.Set(key, raw, convMemberCacheTTL).Err()
 	}
 	set := make(map[string]struct{}, len(res.UserIDs))
 	for _, uid := range res.UserIDs {
@@ -80,8 +103,8 @@ func ConversationMemberSet(ctx context.Context, convID string) (map[string]struc
 }
 
 // AssertConversationMember 校验用户在会话成员名单内。
-func AssertConversationMember(ctx context.Context, sess *Session, userID string) error {
-	set, err := ConversationMemberSet(ctx, sess.ConversationID)
+func AssertConversationMember(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session, userID string) error {
+	set, err := ConversationMemberSet(ctx, svcCtx, sess.ConversationID)
 	if err != nil {
 		return err
 	}
@@ -92,8 +115,8 @@ func AssertConversationMember(ctx context.Context, sess *Session, userID string)
 }
 
 // AssertCallParticipant 校验用户既是会话成员，也是本通话参与者。
-func AssertCallParticipant(ctx context.Context, sess *Session, userID string) error {
-	if err := AssertConversationMember(ctx, sess, userID); err != nil {
+func AssertCallParticipant(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session, userID string) error {
+	if err := AssertConversationMember(ctx, svcCtx, sess, userID); err != nil {
 		return err
 	}
 	for _, pid := range sess.ParticipantIDs {
@@ -105,8 +128,8 @@ func AssertCallParticipant(ctx context.Context, sess *Session, userID string) er
 }
 
 // AssertTargetsInConversation 校验批量目标全部属于会话成员，并去重（剔除发起者自身）。
-func AssertTargetsInConversation(ctx context.Context, sess *Session, inviterID string, targets []string) ([]string, error) {
-	set, err := ConversationMemberSet(ctx, sess.ConversationID)
+func AssertTargetsInConversation(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session, inviterID string, targets []string) ([]string, error) {
+	set, err := ConversationMemberSet(ctx, svcCtx, sess.ConversationID)
 	if err != nil {
 		return nil, err
 	}

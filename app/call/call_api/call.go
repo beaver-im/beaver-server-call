@@ -26,9 +26,9 @@ import (
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/handler"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic/session"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
-	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/common/etcd"
 	httpMiddleware "github.com/beaver-im/beaver-server-call/common/middleware/http"
+	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog"
 
 	"github.com/zeromicro/go-zero/core/conf"

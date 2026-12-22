@@ -50,7 +50,7 @@ func (l *GetParticipantsLogic) GetParticipants(req *types.GetCallParticipantsReq
 	if err != nil {
 		return nil, err
 	}
-	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+	if err = session.AssertCallParticipant(l.ctx, l.svcCtx, sess, req.UserID); err != nil {
 		return nil, err
 	}
 

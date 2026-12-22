@@ -58,7 +58,7 @@ func (l *AddMemberLogic) AddMember(req *types.AddCallMemberReq) (resp *types.Add
 	if sess.CallType != 2 {
 		return nil, errors.New("私聊通话不支持中途加入")
 	}
-	if err = session.AssertConversationMember(l.ctx, sess, req.UserID); err != nil {
+	if err = session.AssertConversationMember(l.ctx, l.svcCtx, sess, req.UserID); err != nil {
 		return nil, err
 	}
 

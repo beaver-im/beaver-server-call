@@ -61,7 +61,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 		return nil, errors.New("仅群聊通话支持邀请成员")
 	}
 	// 邀请者必须在通话中，受邀者必须都在本会话成员名单内。
-	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+	if err = session.AssertCallParticipant(l.ctx, l.svcCtx, sess, req.UserID); err != nil {
 		return nil, err
 	}
 	st, err := session.State(l.ctx, l.svcCtx, req.RoomID)
@@ -71,7 +71,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 	if st.ByUser[req.UserID] != call_models.ParticipantStatusJoined {
 		return nil, errors.New("仅通话中成员可邀请他人")
 	}
-	targets, err := session.AssertTargetsInConversation(l.ctx, sess, req.UserID, req.TargetIds)
+	targets, err := session.AssertTargetsInConversation(l.ctx, l.svcCtx, sess, req.UserID, req.TargetIds)
 	if err != nil {
 		return nil, err
 	}

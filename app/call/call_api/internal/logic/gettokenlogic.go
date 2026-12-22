@@ -56,7 +56,7 @@ func (l *GetTokenLogic) GetToken(req *types.GetCallTokenReq) (resp *types.GetCal
 		return nil, errors.New("通话已结束")
 	}
 	// 身份校验：私聊/群聊都必须先是会话成员；不再对群聊无条件放行。
-	if err = session.AssertConversationMember(l.ctx, sess, req.UserID); err != nil {
+	if err = session.AssertConversationMember(l.ctx, l.svcCtx, sess, req.UserID); err != nil {
 		return nil, err
 	}
 

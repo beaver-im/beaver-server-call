@@ -54,7 +54,7 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 	if call_models.IsTerminal(call_models.SessionStatus(sess.Status)) {
 		return &types.HangupCallRes{}, nil // 终态幂等
 	}
-	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+	if err = session.AssertCallParticipant(l.ctx, l.svcCtx, sess, req.UserID); err != nil {
 		return nil, err
 	}
 
