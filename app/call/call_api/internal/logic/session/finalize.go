@@ -23,6 +23,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/go-redis/redis"
+
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
@@ -32,7 +34,13 @@ import (
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
 )
 
-// Finalize 结束通话记录：更新会话终态并按「锚点消息补丁」发一条聊天状态更新。
+const (
+	patchAttemptKeyPrefix = "call:patch:attempt:"
+	patchMaxAttempts      = 5
+	patchRetryStep        = 5 * time.Second
+)
+
+// Finalize 结束通话记录：更新会话终态并投递「锚点消息补丁」。
 // 时长从 start_time（首个被叫接听时刻）到当前时间计算，不依赖 webhook 顺序；未接通则为 0。
 // 已是终态时直接返回，避免重复补丁。
 func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, status call_models.SessionStatus) error {
@@ -79,9 +87,48 @@ func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, st
 		return nil
 	}
 
+	// 用 context.Background()：Finalize 常由延迟队列/异步回调触发，请求 ctx 可能已取消。
+	// 补丁失败会进入 Redis 重试队列，不因单次 S2S 抖动导致锚点永远停在「进行中」。
+	if err := RetryPatch(context.Background(), svcCtx, roomID); err != nil {
+		logger.Error(model.LogMsg{
+			Text: "投递通话状态补丁失败，已进入重试队列",
+			Data: map[string]any{"roomId": roomID, "status": status, "err": err.Error()},
+		})
+	}
+
+	logger.Info(model.LogMsg{
+		Text: "结束通话记录成功",
+		Data: map[string]any{
+			"roomId":   roomID,
+			"callerId": row.CallerID,
+			"status":   status,
+			"duration": duration,
+		},
+	})
+	return nil
+}
+
+// RetryPatch 以 DB 终态为准投递锚点补丁，失败时递增退避重试次数并重新入队。
+func RetryPatch(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) error {
+	if err := sendAnchorPatch(ctx, svcCtx, roomID); err != nil {
+		schedulePatchRetry(svcCtx, roomID)
+		return err
+	}
+	_, _ = svcCtx.Redis.ZRem(PatchRetryZSetKey, roomID).Result()
+	_, _ = svcCtx.Redis.Del(patchAttemptKeyPrefix + roomID).Result()
+	return nil
+}
+
+func sendAnchorPatch(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) error {
+	var row call_models.CallSession
+	if err := svcCtx.DB.Where("room_id = ?", roomID).First(&row).Error; err != nil {
+		return err
+	}
+	if !call_models.IsTerminal(row.Status) {
+		return nil
+	}
 	// 发起时把 RoomID 同时当作锚点消息 ID，这里以 TargetMsgId 原地更新锚点状态，不占 seq。
-	// 用 context.Background()：Finalize 常由超时定时器/异步回调触发，请求 ctx 可能已取消。
-	_, patchErr := server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
+	_, err := server.SendMsg(ctx, nil, &servertype.SendMsgReq{
 		UserID:         row.CallerID,
 		ConversationID: row.ConversationID,
 		Msg: &servertype.Msg{
@@ -91,26 +138,38 @@ func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, st
 				RoomID:   row.RoomID,
 				CallType: int32(row.CallType),
 				CallMode: int32(row.CallMode),
-				Status:   call_models.CallMsgStatus(status),
-				Duration: int64(duration),
+				Status:   call_models.CallMsgStatus(row.Status),
+				Duration: int64(row.Duration),
 			},
 		},
 	})
-	if patchErr != nil {
+	return err
+}
+
+func schedulePatchRetry(svcCtx *svc.ServiceContext, roomID string) {
+	logger := beaverlog.New("schedule_patch_retry", context.Background())
+	key := patchAttemptKeyPrefix + roomID
+	attempt, err := svcCtx.Redis.Incr(key).Result()
+	if err != nil {
 		logger.Error(model.LogMsg{
-			Text: "投递通话状态补丁失败",
-			Data: map[string]interface{}{"roomId": roomID, "status": status, "err": patchErr.Error()},
+			Text: "记录通话补丁重试次数失败", Data: map[string]any{"roomId": roomID, "err": err.Error()},
+		})
+		return
+	}
+	_ = svcCtx.Redis.Expire(key, time.Hour).Err()
+	if attempt > patchMaxAttempts {
+		logger.Error(model.LogMsg{
+			Text: "通话状态补丁重试次数耗尽", Data: map[string]any{"roomId": roomID, "attempt": attempt},
+		})
+		return
+	}
+	deadline := time.Now().Add(time.Duration(attempt) * patchRetryStep)
+	if err := svcCtx.Redis.ZAdd(PatchRetryZSetKey, redis.Z{
+		Score:  float64(deadline.UnixMilli()),
+		Member: roomID,
+	}).Err(); err != nil {
+		logger.Error(model.LogMsg{
+			Text: "写入通话状态补丁重试队列失败", Data: map[string]any{"roomId": roomID, "err": err.Error()},
 		})
 	}
-
-	logger.Info(model.LogMsg{
-		Text: "结束通话记录成功",
-		Data: map[string]interface{}{
-			"roomId":   roomID,
-			"callerId": row.CallerID,
-			"status":   status,
-			"duration": duration,
-		},
-	})
-	return nil
 }

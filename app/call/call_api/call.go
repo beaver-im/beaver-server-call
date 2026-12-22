@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/config"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/handler"
+	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic/session"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
 	"github.com/beaver-im/beaver-server-call/commonconfig"
 	"github.com/beaver-im/beaver-server-call/common/etcd"
@@ -50,6 +51,7 @@ func main() {
 	server.Use(httpMiddleware.TraceMiddleware)
 
 	ctx := svc.NewServiceContext(c)
+	session.StartTimeoutWorker(ctx)
 	handler.RegisterHandlers(server, ctx)
 
 	etcd.DeliveryAddress(c.Etcd.Addrs(), c.Etcd.User, c.Etcd.Pass, commonconfig.HTTPDiscoveryName(c.Name), fmt.Sprintf("%s:%d", c.Host, c.Port))
