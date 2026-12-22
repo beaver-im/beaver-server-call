@@ -138,11 +138,8 @@ func processPatchRetries(ctx context.Context, svcCtx *svc.ServiceContext) {
 }
 
 // ExpireRinging 原子地把振铃超时（created_at 早于 now-timeout 且仍为 Calling）的参与者置为 Timeout。
-// 返回本次被置超时的用户 ID。幂等：重复调用返回空列表，用于延迟队列消费与请求读路径兜底。
+// 返回本次被置超时的用户 ID。幂等：重复调用返回空列表，用于延迟队列多实例消费。
 func ExpireRinging(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, timeoutSec int) ([]string, error) {
-	if timeoutSec <= 0 {
-		timeoutSec = 30
-	}
 	deadline := time.Now().Add(-time.Duration(timeoutSec) * time.Second)
 	var timedOut []string
 
