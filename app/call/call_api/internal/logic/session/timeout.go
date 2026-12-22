@@ -21,11 +21,24 @@ package session
 
 import (
 	"context"
+	"strconv"
 	"time"
+
+	"github.com/go-redis/redis"
 
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
 	"github.com/beaver-im/beaver-server-call/app/call/call_models"
+	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
+	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 	"gorm.io/gorm"
+)
+
+const (
+	// RingTimeoutZSetKey 振铃超时延迟队列：score=到期毫秒时间戳，member=roomId。
+	RingTimeoutZSetKey = "call:ring:timeout"
+	// PatchRetryZSetKey 通话锚点补丁重试队列：score=下次重试毫秒时间戳，member=roomId。
+	PatchRetryZSetKey = "call:patch:retry"
+	workerInterval    = time.Second
 )
 
 // ParticipantState 房间参与者状态汇总，用于判定通话是否应自然结单。
@@ -54,18 +67,78 @@ func State(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (Part
 	return st, nil
 }
 
-// StartRingTimeout 启动一次振铃超时兜底：到期后由 Load 幂等过期并收口会话。
-// 进程重启后定时器会丢失，Load 在任意请求读路径上提供幂等兜底。
+// StartRingTimeout 把房间写入 Redis 延迟队列，到期由各实例幂等消费；
+// 进程重启不丢定时任务，也不再依赖进程内 time.AfterFunc。
 func StartRingTimeout(svcCtx *svc.ServiceContext, roomID string) {
-	ttl := time.Duration(svcCtx.Config.Call.RingTimeoutSec) * time.Second
-	time.AfterFunc(ttl, func() {
-		_, _ = Load(context.Background(), svcCtx, roomID)
-	})
+	deadline := time.Now().Add(time.Duration(svcCtx.Config.Call.RingTimeoutSec) * time.Second)
+	if err := svcCtx.Redis.ZAdd(RingTimeoutZSetKey, redis.Z{
+		Score:  float64(deadline.UnixMilli()),
+		Member: roomID,
+	}).Err(); err != nil {
+		beaverlog.New("schedule_ring_timeout", context.Background()).Error(model.LogMsg{
+			Text: "写入振铃超时队列失败",
+			Data: map[string]any{"roomId": roomID, "err": err.Error()},
+		})
+	}
+}
+
+// StartTimeoutWorker 启动 Redis 延迟队列消费循环（多实例通过 ZRem 抢占，处理幂等）。
+func StartTimeoutWorker(svcCtx *svc.ServiceContext) {
+	go func() {
+		ticker := time.NewTicker(workerInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			ctx := context.Background()
+			processRingTimeouts(ctx, svcCtx)
+			processPatchRetries(ctx, svcCtx)
+		}
+	}()
+}
+
+func processRingTimeouts(ctx context.Context, svcCtx *svc.ServiceContext) {
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	items, err := svcCtx.Redis.ZRangeByScore(RingTimeoutZSetKey, redis.ZRangeBy{Min: "-inf", Max: now}).Result()
+	if err != nil {
+		beaverlog.New("ring_timeout_worker", ctx).Error(model.LogMsg{
+			Text: "读取振铃超时队列失败", Data: map[string]any{"err": err.Error()},
+		})
+		return
+	}
+	for _, roomID := range items {
+		claimed, err := svcCtx.Redis.ZRem(RingTimeoutZSetKey, roomID).Result()
+		if err != nil || claimed == 0 {
+			continue
+		}
+		if _, err := Load(ctx, svcCtx, roomID); err != nil {
+			// 消费失败则 5 秒后重入队，避免定时任务静默丢失。
+			_ = svcCtx.Redis.ZAdd(RingTimeoutZSetKey, redis.Z{
+				Score:  float64(time.Now().Add(5 * time.Second).UnixMilli()),
+				Member: roomID,
+			}).Err()
+		}
+	}
+}
+
+func processPatchRetries(ctx context.Context, svcCtx *svc.ServiceContext) {
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	items, err := svcCtx.Redis.ZRangeByScore(PatchRetryZSetKey, redis.ZRangeBy{Min: "-inf", Max: now}).Result()
+	if err != nil {
+		beaverlog.New("patch_retry_worker", ctx).Error(model.LogMsg{
+			Text: "读取通话状态补丁重试队列失败", Data: map[string]any{"err": err.Error()},
+		})
+		return
+	}
+	for _, roomID := range items {
+		claimed, err := svcCtx.Redis.ZRem(PatchRetryZSetKey, roomID).Result()
+		if err != nil || claimed == 0 {
+			continue
+		}
+		_ = RetryPatch(ctx, svcCtx, roomID)
+	}
 }
 
 // ExpireRinging 原子地把振铃超时（created_at 早于 now-timeout 且仍为 Calling）的参与者置为 Timeout。
-// 返回本次被置超时的用户 ID。幂等：重复调用返回空列表，用于定时器回调与请求读路径兜底，
-// 避免 call_api 重启后内存定时器丢失导致会话永久悬挂。
+// 返回本次被置超时的用户 ID。幂等：重复调用返回空列表，用于延迟队列消费与请求读路径兜底。
 func ExpireRinging(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, timeoutSec int) ([]string, error) {
 	if timeoutSec <= 0 {
 		timeoutSec = 30
