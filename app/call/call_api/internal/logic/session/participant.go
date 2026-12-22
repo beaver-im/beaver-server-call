@@ -41,28 +41,37 @@ func UpdateParticipantStatus(ctx context.Context, svcCtx *svc.ServiceContext, ro
 	err := svcCtx.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
 
+		var s call_models.CallSession
+		if err := tx.Where("room_id = ?", roomID).First(&s).Error; err != nil {
+			return err
+		}
+		if call_models.IsTerminal(s.Status) {
+			return errors.New("通话已结束")
+		}
+
 		var p call_models.CallParticipant
 		err := tx.Where("room_id = ? AND user_id = ?", roomID, userID).First(&p).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+		isCaller := s.CallerID == userID
 
 		updates := map[string]interface{}{"status": status}
-		if status == int32(call_models.ParticipantStatusJoined) {
+		switch call_models.ParticipantStatus(status) {
+		case call_models.ParticipantStatusCalling:
+			updates["leave_time"] = nil
+		case call_models.ParticipantStatusJoined:
 			updates["join_time"] = &now
-		} else if status >= int32(call_models.ParticipantStatusRejected) && status <= int32(call_models.ParticipantStatusLeft) {
+			updates["leave_time"] = nil
+		case call_models.ParticipantStatusRejected, call_models.ParticipantStatusTimeout, call_models.ParticipantStatusLeft:
 			updates["leave_time"] = &now
 		}
 
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			var s call_models.CallSession
-			tx.Where("room_id = ?", roomID).First(&s)
-
 			role := int8(2) // 默认受邀者
-			if s.CallerID == userID {
+			if isCaller {
 				role = 1
 			}
-
 			row := call_models.CallParticipant{
 				RoomID: roomID,
 				UserID: userID,
@@ -79,9 +88,10 @@ func UpdateParticipantStatus(ctx context.Context, svcCtx *svc.ServiceContext, ro
 			return err
 		}
 
-		if status == int32(call_models.ParticipantStatusJoined) {
+		// 通话时长以首个受邀者接听时刻为起点，群聊后续加入不覆盖 start_time。
+		if status == int32(call_models.ParticipantStatusJoined) && !isCaller {
 			if err := tx.Model(&call_models.CallSession{}).
-				Where("room_id = ?", roomID).
+				Where("room_id = ? AND start_time IS NULL", roomID).
 				Updates(map[string]interface{}{
 					"status":     call_models.SessionStatusCalling,
 					"start_time": &now,
@@ -106,11 +116,20 @@ func UpdateParticipantStatus(ctx context.Context, svcCtx *svc.ServiceContext, ro
 	return nil
 }
 
-// UserStatus 查询用户是否在通话中（状态 1 呼叫中 / 2 已接听）。
-// 返回的 roomID 非空表示用户所在房间。
-func UserStatus(ctx context.Context, svcCtx *svc.ServiceContext, userID string) (bool, string, error) {
+// UserStatus 查询用户是否在其它**未结束**通话中（参与者状态 1 呼叫中 / 2 已接听）。
+// 关联 CallSession 过滤终态，避免终态会话里残留的 participant 状态造成误判忙线；
+// excludeRoomID 用于排除本通话。
+func UserStatus(ctx context.Context, svcCtx *svc.ServiceContext, userID, excludeRoomID string) (bool, string, error) {
 	var p call_models.CallParticipant
-	err := svcCtx.DB.Where("user_id = ? AND status IN ?", userID, []int8{1, 2}).First(&p).Error
+	query := svcCtx.DB.Table("call_participants AS p").
+		Joins("JOIN call_sessions AS s ON s.room_id = p.room_id").
+		Where("p.user_id = ? AND p.status IN ? AND s.status = ?",
+			userID, []int8{1, 2}, call_models.SessionStatusCalling).
+		Select("p.*")
+	if excludeRoomID != "" {
+		query = query.Where("p.room_id <> ?", excludeRoomID)
+	}
+	err := query.First(&p).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, "", nil

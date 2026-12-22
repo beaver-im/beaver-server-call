@@ -35,8 +35,10 @@ data:
       User: ${ETCD_USER}
       Pass: ${ETCD_PASS}
     # 必须与 LiveKit 的 livekit.yaml 用同一组 key/secret。
+    # Host 为集群内网，PublicUrl 为客户端可达的公网 wss:// 地址（下发给客户端）。
     LiveKit:
       Host: ${LIVEKIT_HOST}
+      PublicUrl: ${LIVEKIT_PUBLIC_URL}
       ApiKey: ${LIVEKIT_API_KEY}
       ApiSecret: ${LIVEKIT_API_SECRET}
     # 跨仓出站：集群内按 Service 名直连，ClientSecret 必须与对端 S2S.Clients.call.ClientSecret 逐字相同。

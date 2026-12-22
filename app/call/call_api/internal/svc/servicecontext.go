@@ -73,6 +73,20 @@ func NewServiceContext(c config.Config) *ServiceContext {
 			panic("call_api RemoteProxy." + it.name + " 未配置或未发现")
 		}
 	}
+	// fail-closed：客户端必须能连到 LiveKit 公网地址，内网 Host 不可下发。
+	if c.LiveKit.PublicUrl == "" || c.LiveKit.ApiKey == "" || c.LiveKit.ApiSecret == "" {
+		panic("call_api LiveKit.PublicUrl / ApiKey / ApiSecret 未配置")
+	}
+	// 业务参数缺省值（不配则用大厂常用值：30s 振铃、9 人上限、1 小时令牌）。
+	if c.Call.RingTimeoutSec <= 0 {
+		c.Call.RingTimeoutSec = 30
+	}
+	if c.Call.MaxParticipants <= 0 {
+		c.Call.MaxParticipants = 9
+	}
+	if c.Call.TokenTTLSec <= 0 {
+		c.Call.TokenTTLSec = 3600
+	}
 
 	server.Init(c.Name)
 

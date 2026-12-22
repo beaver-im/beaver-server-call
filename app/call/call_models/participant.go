@@ -55,7 +55,4 @@ type CallParticipant struct {
 
 	JoinTime  *time.Time `gorm:"type:datetime;comment:加入时间" json:"join_time"`
 	LeaveTime *time.Time `gorm:"type:datetime;comment:离开时间" json:"leave_time"`
-
-	// 扩展信息（用于质量监控，大厂通常会有）
-	DeviceInfo string `gorm:"type:varchar(255);comment:设备信息(iOS/Android)" json:"device_info"`
 }

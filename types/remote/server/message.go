@@ -33,6 +33,7 @@ type AudioFileMsg struct {
 type CallMsg struct {
 	RoomID   string `json:"roomId,omitempty"`
 	CallType int32  `json:"callType,omitempty"`
+	CallMode int32  `json:"callMode,omitempty"`
 	Status   int32  `json:"status,omitempty"`
 	Duration int64  `json:"duration,omitempty"`
 }
@@ -94,6 +95,16 @@ type InitializeConversationRes struct {
 	ConversationID string `json:"conversationId,omitempty"`
 }
 
+// 查会话成员 ID 列表（message 域 S2S 面，通话权限校验的权威成员真源）。
+type GetConversationMemberIDsReq struct {
+	ConversationID string `json:"conversationId,omitempty"`
+	ExcludeUserID  string `json:"excludeUserId,omitempty"`
+}
+
+type GetConversationMemberIDsRes struct {
+	UserIDs []string `json:"userIds,omitempty"`
+}
+
 type LinkMsg struct {
 	Url      string `json:"url,omitempty"`
 	Title    string `json:"title,omitempty"`
@@ -119,7 +130,6 @@ type Msg struct {
 	AudioFileMsg    *AudioFileMsg    `json:"audioFileMsg,omitempty"`
 	CallMsg         *CallMsg         `json:"callMsg,omitempty"`
 	WithdrawMsg     *WithdrawMsg     `json:"withdrawMsg,omitempty"`
-	ReplyMsg        *ReplyMsg        `json:"replyMsg,omitempty"`
 	ForwardMsg      *ForwardMsg      `json:"forwardMsg,omitempty"`
 	MarkdownMsg     *MarkdownMsg     `json:"markdownMsg,omitempty"`
 	LinkMsg         *LinkMsg         `json:"linkMsg,omitempty"`
@@ -131,12 +141,6 @@ type Msg struct {
 type NotificationMsg struct {
 	Type   int32    `json:"type,omitempty"`
 	Actors []string `json:"actors,omitempty"`
-}
-
-type ReplyMsg struct {
-	OriginMsgID string `json:"originMsgId,omitempty"`
-	OriginMsg   *Msg   `json:"originMsg,omitempty"`
-	ReplyMsg    *Msg   `json:"replyMsg,omitempty"`
 }
 
 type SendMsgReq struct {
@@ -200,5 +204,4 @@ type VoiceMsg struct {
 
 type WithdrawMsg struct {
 	OriginMsgID string `json:"originMsgId,omitempty"`
-	OriginMsg   *Msg   `json:"originMsg,omitempty"`
 }

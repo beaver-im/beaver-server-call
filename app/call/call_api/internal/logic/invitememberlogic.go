@@ -21,11 +21,8 @@ package logic
 
 import (
 	"context"
-	"time"
+	"errors"
 
-	mqwsconst "github.com/beaver-im/beaver-server-call/common/const/mqwsconst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsCommandConst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsTypeConst"
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
@@ -47,23 +44,38 @@ type InviteMemberLogic struct {
 func NewInviteMemberLogic(ctx context.Context, svcCtx *svc.ServiceContext) *InviteMemberLogic {
 	return &InviteMemberLogic{
 		ctx:    ctx,
-		svcCtx: svcCtx,
 		logger: beaverlog.New("invite_member", ctx),
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *types.InviteCallMemberRes, err error) {
-	// 1. 获取会话信息 (主要为了拿到 ConversationID 和 CallType)
-	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
+	sess, err := session.Load(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
-		l.logger.Error(model.LogMsg{
-			Text: "获取通话会话失败",
-			Data: map[string]any{"roomId": req.RoomID, "err": err.Error()},
-		})
+		return nil, err
+	}
+	if call_models.IsTerminal(call_models.SessionStatus(sess.Status)) {
+		return nil, errors.New("通话已结束")
+	}
+	if sess.CallType != 2 {
+		return nil, errors.New("仅群聊通话支持邀请成员")
+	}
+	// 邀请者必须在通话中，受邀者必须都在本会话成员名单内。
+	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+		return nil, err
+	}
+	st, err := session.State(l.ctx, l.svcCtx, req.RoomID)
+	if err != nil {
+		return nil, err
+	}
+	if st.ByUser[req.UserID] != call_models.ParticipantStatusJoined {
+		return nil, errors.New("仅通话中成员可邀请他人")
+	}
+	targets, err := session.AssertTargetsInConversation(l.ctx, sess, req.UserID, req.TargetIds)
+	if err != nil {
 		return nil, err
 	}
 
-	// 2. 获取邀请者（发起人）信息
 	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: req.UserID})
 	var callerUserInfo map[string]string
 	if callerInfo != nil && callerInfo.UserInfo != nil {
@@ -74,89 +86,56 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 		}
 	}
 
-	// 3. 依次登记状态并发送信令
-	for _, targetID := range req.TargetIds {
-		// 登记为待接听状态
-		_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, targetID, 1)
+	invited := make([]string, 0, len(targets))
+	for _, targetID := range targets {
+		// 忙线过滤（排除本通话），避免对正在另一场通话的人反复振铃；查询失败即拒绝（fail-closed）。
+		busy, _, uErr := session.UserStatus(l.ctx, l.svcCtx, targetID, sess.RoomID)
+		if uErr != nil {
+			return nil, uErr
+		}
+		if busy {
+			continue
+		}
+		if st.Calling+st.Joined+len(invited) >= l.svcCtx.Config.Call.MaxParticipants {
+			break
+		}
+		if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, targetID, int32(call_models.ParticipantStatusCalling)); err != nil {
+			continue
+		}
+		invited = append(invited, targetID)
 
-		// 通过 RocketMQ 异步发送 WebSocket RTC_INVITE 信令给受邀方 (告知来电)
-		payload := map[string]interface{}{
-			"command":  wsCommandConst.CALL,
-			"type":     wsTypeConst.CallReceive,
-			"senderId": req.UserID,
-			"targetId": targetID,
-			"body": map[string]interface{}{
-				"type":           call_models.SignalInvite,
-				"roomId":         req.RoomID,
+		session.SendCallSignal(l.svcCtx, req.UserID, targetID, req.RoomID, sess.ConversationID,
+			call_models.SignalInvite, map[string]interface{}{
 				"callerId":       req.UserID,
 				"callType":       sess.CallType,
+				"callMode":       sess.CallMode,
 				"callerUserInfo": callerUserInfo,
-				"timestamp":      time.Now().Unix(),
-			},
-			"conversationId": sess.ConversationID,
-		}
-		l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
-
-		// 4. [核心修复] 通知房间里的所有人：有新成员正在被呼叫中 (包括自己的其他设备同步)
+				"timestamp":      session.CallTimestamp(),
+			})
+		// 通知房间内其他人：有成员正在被呼叫（不重复推给受邀者本人）。
+		others := make([]string, 0, len(sess.ParticipantIDs))
 		for _, pid := range sess.ParticipantIDs {
 			if pid != targetID {
-				payload := map[string]interface{}{
-					"command":  wsCommandConst.CALL,
-					"type":     wsTypeConst.CallReceive,
-					"senderId": req.UserID,
-					"targetId": pid,
-					"body": map[string]interface{}{
-						"type":   call_models.SignalInvite,
-						"userId": targetID,
-						"roomId": req.RoomID,
-						"status": 1,
-					},
-					"conversationId": sess.ConversationID,
-				}
-				l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
+				others = append(others, pid)
 			}
 		}
-
-		// 5. 开启超时处理定时器 (60秒未接听则自动设为超时)
-		l.startTimeoutTimer(req.RoomID, targetID)
+		session.BroadcastCallSignal(l.svcCtx, req.UserID, others, req.RoomID, sess.ConversationID,
+			call_models.SignalInvite, map[string]interface{}{
+				"userId": targetID,
+				"status": int32(call_models.ParticipantStatusCalling),
+			})
+	}
+	if len(invited) > 0 {
+		session.StartRingTimeout(l.svcCtx, req.RoomID)
 	}
 
 	l.logger.Info(model.LogMsg{
 		Text: "邀请通话成员成功",
 		Data: map[string]interface{}{
-			"roomId":         req.RoomID,
-			"callerId":       req.UserID,
-			"targetIds":      req.TargetIds,
-			"conversationId": sess.ConversationID,
+			"roomId":    req.RoomID,
+			"inviterId": req.UserID,
+			"targetIds": invited,
 		},
 	})
-
 	return &types.InviteCallMemberRes{}, nil
-}
-
-// startTimeoutTimer 异步计时器：如果用户在规定时间内未接听，则自动更新状态为超时
-func (l *InviteMemberLogic) startTimeoutTimer(roomID, userID string) {
-	time.AfterFunc(60*time.Second, func() {
-		// 使用 context.Background()，因为原始请求的上下文会因接口返回而取消
-		ctx := context.Background()
-
-		// 1. 确认用户当前状态
-		participants, err := session.Participants(ctx, l.svcCtx, roomID)
-		if err != nil {
-			return
-		}
-
-		isStillCalling := false
-		for _, p := range participants {
-			if p.UserID == userID && p.Status == 1 { // 1 代表 Calling
-				isStillCalling = true
-				break
-			}
-		}
-
-		// 2. 如果依然是待接听状态，则变更为超时
-		if isStillCalling {
-			_ = session.UpdateParticipantStatus(ctx, l.svcCtx, roomID, userID, 4)
-		}
-	})
 }

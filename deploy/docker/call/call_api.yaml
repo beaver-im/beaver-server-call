@@ -26,9 +26,16 @@ Etcd:
 
 # LiveKit 核心配置
 LiveKit:
-  Host: http://127.0.0.1:7880 # 你的 LiveKit Server 地址
+  Host: http://127.0.0.1:7880 # 服务端内网地址（运维/文档用，不返回客户端）
+  PublicUrl: wss://127.0.0.1:7880 # 客户端可达地址（生产必须配公网 wss://，启动时 fail-closed）
   ApiKey: devkey             # 必须与 livekit.yaml 一致
   ApiSecret: apisecret_32char_standard_12345678 # 必须与 livekit.yaml 一致
+
+# 通话业务参数（不配则用默认值：30s 振铃超时 / 9 人上限 / 3600s 令牌有效期）
+Call:
+  RingTimeoutSec: 30
+  MaxParticipants: 9
+  TokenTTLSec: 3600
 
 # RemoteProxy 按服务扁平登记：每个对端各自一把 ClientSecret（issuer-caller）。
 RemoteProxy:

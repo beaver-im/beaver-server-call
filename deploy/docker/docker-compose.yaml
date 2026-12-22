@@ -3,7 +3,8 @@
 # 约定：
 # - 本仓只有一个业务进程 call_api（21800），这里统一编排。
 # - 服务配置仍放在按域命名的目录里（call/call_api.yaml），便于按服务维护。
-# - LiveKit 不在本文件里，按部署分工单独起（call_api 通过 LiveKit.Host 连它）。
+# - LiveKit 不在本文件里，按部署分工单独起：call_api 签令牌只用 ApiKey/ApiSecret，
+#   下发给客户端的是 LiveKit.PublicUrl（须配公网 wss://，并放行 UDP 50000-55000 / TURN）。
 # - 业务容器用 host 网络：配置里的 127.0.0.1 只在本机有效，跨机必须写对方真实 IP。
 #
 # 常用命令：

@@ -30,13 +30,12 @@ import (
 	"github.com/beaver-im/beaver-server-call/app/call/call_models"
 	server "github.com/beaver-im/beaver-server-call/remote/server"
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
-
-	"github.com/google/uuid"
 )
 
 // Finalize 结束通话记录：更新会话终态并按「锚点消息补丁」发一条聊天状态更新。
-// 已是终态（3已结束/4未接听/5拒接）时直接返回，避免重复补丁。
-func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, duration, status int32) error {
+// 时长从 start_time（首个被叫接听时刻）到当前时间计算，不依赖 webhook 顺序；未接通则为 0。
+// 已是终态时直接返回，避免重复补丁。
+func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, status call_models.SessionStatus) error {
 	logger := beaverlog.New("finalize_session", ctx)
 
 	var row call_models.CallSession
@@ -48,9 +47,7 @@ func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, du
 		return err
 	}
 
-	if row.Status == call_models.SessionStatusEnded ||
-		row.Status == call_models.SessionStatusMissed ||
-		row.Status == call_models.SessionStatusRejected {
+	if call_models.IsTerminal(row.Status) {
 		logger.Warn(model.LogMsg{
 			Text: "通话已结束跳过重复处理",
 			Data: map[string]any{"roomId": roomID, "status": row.Status},
@@ -59,34 +56,52 @@ func Finalize(ctx context.Context, svcCtx *svc.ServiceContext, roomID string, du
 	}
 
 	now := time.Now()
-	if err := svcCtx.DB.Model(&row).Updates(map[string]interface{}{
-		"status":   int8(status),
+	var duration int32
+	if row.StartTime != nil {
+		d := int32(now.Sub(*row.StartTime).Seconds())
+		if d > 0 {
+			duration = d
+		}
+	}
+	updates := map[string]interface{}{
+		"status":   status,
 		"end_time": &now,
 		"duration": duration,
-	}).Error; err != nil {
-		logger.Error(model.LogMsg{
-			Text: "更新通话会话状态失败",
-			Data: map[string]any{"roomId": roomID, "status": status, "err": err.Error()},
-		})
-		return err
+	}
+	// 原子条件更新：并发 Finalize 只有一个能成功写终态并广播补丁。
+	res := svcCtx.DB.Model(&call_models.CallSession{}).
+		Where("room_id = ? AND status = ?", roomID, call_models.SessionStatusCalling).
+		Updates(updates)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil
 	}
 
-	// 发起时把 RoomID 同时当作锚点消息 ID，这里以 TargetMsgId 追加状态补丁。
-	_, _ = server.SendMsg(ctx, nil, &servertype.SendMsgReq{
+	// 发起时把 RoomID 同时当作锚点消息 ID，这里以 TargetMsgId 原地更新锚点状态，不占 seq。
+	// 用 context.Background()：Finalize 常由超时定时器/异步回调触发，请求 ctx 可能已取消。
+	_, patchErr := server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
 		UserID:         row.CallerID,
 		ConversationID: row.ConversationID,
-		MessageID:      uuid.New().String(),
 		Msg: &servertype.Msg{
 			Type:        9,
 			TargetMsgID: row.RoomID,
 			CallMsg: &servertype.CallMsg{
 				RoomID:   row.RoomID,
 				CallType: int32(row.CallType),
-				Status:   2,
+				CallMode: int32(row.CallMode),
+				Status:   call_models.CallMsgStatus(status),
 				Duration: int64(duration),
 			},
 		},
 	})
+	if patchErr != nil {
+		logger.Error(model.LogMsg{
+			Text: "投递通话状态补丁失败",
+			Data: map[string]interface{}{"roomId": roomID, "status": status, "err": patchErr.Error()},
+		})
+	}
 
 	logger.Info(model.LogMsg{
 		Text: "结束通话记录成功",

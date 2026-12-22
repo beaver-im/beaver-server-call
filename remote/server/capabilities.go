@@ -62,3 +62,8 @@ func UserInfo(ctx context.Context, header http.Header, in *servertype.UserInfoRe
 func SendMsg(ctx context.Context, header http.Header, in *servertype.SendMsgReq) (*servertype.SendMsgRes, error) {
 	return Post[servertype.SendMsgRes](ctx, "message", "/beaver/api/message/chat/v1/send", header, in)
 }
+
+// GetConversationMemberIDs 查会话成员 ID 列表：通话所有入场的身份与会话成员校验以此为准。
+func GetConversationMemberIDs(ctx context.Context, header http.Header, in *servertype.GetConversationMemberIDsReq) (*servertype.GetConversationMemberIDsRes, error) {
+	return Post[servertype.GetConversationMemberIDsRes](ctx, "message", "/beaver/api/message/chat/v1/conversation_members", header, in)
+}

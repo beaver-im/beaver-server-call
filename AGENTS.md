@@ -13,7 +13,7 @@
 
 ## 安全与执行边界
 
-- LiveKit 回调当前实现解析事件并更新状态，未见签名验签；不得把它描述为已完成来源认证。新增验签、重放与幂等保护需单独立项。
+- LiveKit 回调在 handler 用 LiveKit 官方 `webhook.ReceiveWebhookEvent` 验签，logic 校验证件 `Id`/`CreatedAt` 时间窗口并以 Redis `SetNX` 做幂等去重（异常 fail-closed）。
 - 仓根 `main.go -db` 是独立数据库初始化入口，使用源码内本地 DSN；不是业务进程，不得对共享环境运行。
 - 修改前检查暂存、未暂存和未跟踪差异；不覆盖他人工作，不擅自暂存、提交、推送、还原。
 - 不读取或输出真实密钥、DSN、Token 和用户隐私；部署、迁移、启动、压测另行授权。

@@ -21,11 +21,8 @@ package logic
 
 import (
 	"context"
-	"time"
+	"errors"
 
-	mqwsconst "github.com/beaver-im/beaver-server-call/common/const/mqwsconst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsCommandConst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsTypeConst"
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 	"github.com/beaver-im/beaver-server-call/utils/conversation"
@@ -38,7 +35,6 @@ import (
 	servertype "github.com/beaver-im/beaver-server-call/types/remote/server"
 
 	"github.com/google/uuid"
-	"github.com/livekit/protocol/auth"
 )
 
 type StartCallLogic struct {
@@ -57,39 +53,66 @@ func NewStartCallLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StartCa
 }
 
 func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCallRes, err error) {
-	// 1. 生成房间ID (同时也作为通话记录在聊天中的初始消息ID)
-	roomID := uuid.New().String()
-
-	// 2. 解析会话ID获取目标ID (使用工具类统一处理)
 	convID := req.ConversationId
+	// 1. 会话类型与 CallType 必须一致，禁止用私聊会话发起群聊通话或反之。
+	if conversation.GetConversationType(convID) != int(req.CallType) {
+		return nil, errors.New("通话类型与会话类型不匹配")
+	}
+	members, err := session.ConversationMemberSet(l.ctx, convID)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := members[req.UserID]; !ok {
+		return nil, errors.New("非会话成员，无法发起通话")
+	}
 	targetID := conversation.GetTargetIDByConversation(convID, req.UserID)
+	if req.CallType == 1 {
+		if _, ok := members[targetID]; !ok || targetID == req.UserID {
+			return nil, errors.New("私聊目标无效")
+		}
+		// 忙线检测：主叫与被叫任一方已在通话中，拒绝新呼叫（对标企微"对方正忙"）。
+		// 查询失败即拒绝（fail-closed），不允许 DB 异常时绕过忙线校验。
+		busy, _, err := session.UserStatus(l.ctx, l.svcCtx, req.UserID, "")
+		if err != nil {
+			return nil, err
+		}
+		if busy {
+			return nil, errors.New("您正在通话中")
+		}
+		busy, _, err = session.UserStatus(l.ctx, l.svcCtx, targetID, "")
+		if err != nil {
+			return nil, err
+		}
+		if busy {
+			return nil, errors.New("对方正在通话中")
+		}
+	}
 
-	// 3. 创建通话会话（本域业务，直接落库）
+	// 2. 生成房间ID（同时作为聊天锚点消息ID）并创建通话会话。
+	roomID := uuid.New().String()
 	_, err = session.Create(l.ctx, l.svcCtx, session.CreateParams{
 		RoomID:         roomID,
 		CallerID:       req.UserID,
 		TargetID:       targetID,
 		CallType:       int32(req.CallType),
+		CallMode:       int32(req.CallMode),
 		ConversationID: convID,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	// 4. 生成令牌
-	token, err := l.generateToken(req.UserID, roomID)
+	// 3. 生成令牌并同步投递"进行中"锚点消息（供后续状态补丁关联）。
+	token, err := session.GenerateLiveKitToken(l.svcCtx, req.UserID, roomID)
 	if err != nil {
 		return nil, err
 	}
+	l.sendInitialCallMessage(req.UserID, convID, roomID, req.CallType, req.CallMode)
 
-	// 5. 同步发送第一条“进行中”聊天消息 (作为存证和后期状态补丁的锚点)
-	l.sendInitialCallMessage(req.UserID, convID, roomID, roomID, req.CallType)
-
-	// 6. 异步发送 WebSocket 实时弹窗信号 (仅私聊受邀方需要唤起界面；群聊由用户按需进入)
+	// 4. 私聊：推来电振铃并启动超时兜底。
 	if req.CallType == 1 {
-		go l.sendInviteSignals(req.UserID, targetID, convID, roomID, req.CallType)
-		// 开启超时处理定时器
-		l.startTimeoutTimer(roomID, targetID)
+		go l.sendInviteSignals(req.UserID, targetID, convID, roomID, req.CallType, req.CallMode)
+		session.StartRingTimeout(l.svcCtx, roomID)
 	}
 
 	l.logger.Info(model.LogMsg{
@@ -99,73 +122,44 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 			"userId":         req.UserID,
 			"conversationId": convID,
 			"callType":       req.CallType,
+			"callMode":       req.CallMode,
 		},
 	})
 
 	return &types.StartCallRes{
 		RoomID:     roomID,
 		RoomToken:  token,
-		LiveKitUrl: l.svcCtx.Config.LiveKit.Host,
+		LiveKitUrl: session.LiveKitPublicURL(l.svcCtx),
 		MessageID:  roomID,
 	}, nil
 }
 
-// startTimeoutTimer 异步计时器：如果用户在规定时间内未接听，则自动更新状态为超时
-func (l *StartCallLogic) startTimeoutTimer(roomID, userID string) {
-	time.AfterFunc(30*time.Second, func() {
-		ctx := context.Background()
-		// 1. 确认用户当前状态
-		participants, err := session.Participants(ctx, l.svcCtx, roomID)
-		if err != nil {
-			return
-		}
-
-		isStillCalling := false
-		for _, p := range participants {
-			if p.UserID == userID && p.Status == 1 { // 1 代表 Calling
-				isStillCalling = true
-				break
-			}
-		}
-
-		// 2. 如果依然是待接听状态，则变更为超时
-		if isStillCalling {
-			_ = session.UpdateParticipantStatus(ctx, l.svcCtx, roomID, userID, 4)
-		}
-	})
-}
-
-func (l *StartCallLogic) generateToken(userID, roomID string) (string, error) {
-	at := auth.NewAccessToken(l.svcCtx.Config.LiveKit.ApiKey, l.svcCtx.Config.LiveKit.ApiSecret)
-	grant := &auth.VideoGrant{
-		RoomJoin: true,
-		Room:     roomID,
-	}
-	at.AddGrant(grant).SetIdentity(userID).SetValidFor(time.Hour)
-	return at.ToJWT()
-}
-
-func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID, messageID string, callType int8) {
-	// 1. 发送第一条“进行中”记录 (这就是我们的永久锚点)
-	_, _ = server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
+func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID string, callType, callMode int8) {
+	_, err := server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
 		UserID:         callerID,
 		ConversationID: convID,
-		MessageID:      messageID,
+		MessageID:      roomID,
 		Msg: &servertype.Msg{
 			Type: 9, // 9: 音视频通话
 			CallMsg: &servertype.CallMsg{
 				RoomID:   roomID,
 				CallType: int32(callType),
+				CallMode: int32(callMode),
 				Status:   1, // 1: 进行中
 			},
 		},
 	})
+	if err != nil {
+		l.logger.Error(model.LogMsg{
+			Text: "投递通话锚点消息失败",
+			Data: map[string]interface{}{"roomId": roomID, "convId": convID, "err": err.Error()},
+		})
+	}
 }
 
-func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID string, callType int8) {
-	// 1. 获取发起者基本信息用于被叫方显示
+func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID string, callType, callMode int8) {
+	callerInfo, _ := server.UserInfo(context.Background(), nil, &servertype.UserInfoReq{UserID: callerID})
 	var callerUserInfo map[string]string
-	callerInfo, _ := server.UserInfo(l.ctx, nil, &servertype.UserInfoReq{UserID: callerID})
 	if callerInfo != nil && callerInfo.UserInfo != nil {
 		callerUserInfo = map[string]string{
 			"userId":   callerID,
@@ -173,22 +167,11 @@ func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID st
 			"avatar":   callerInfo.UserInfo.Avatar,
 		}
 	}
-
-	// 2. 通过 RocketMQ 异步发送 WebSocket 实时弹窗信号 (纯信令，不入库)
-	payload := map[string]interface{}{
-		"command":  wsCommandConst.CALL,
-		"type":     wsTypeConst.CallReceive,
-		"senderId": callerID,
-		"targetId": targetID,
-		"body": map[string]interface{}{
-			"type":           call_models.SignalInvite,
-			"roomId":         roomID,
-			"callerId":       callerID,
-			"callType":       callType,
-			"callerUserInfo": callerUserInfo,
-			"timestamp":      time.Now().Unix(),
-		},
-		"conversationId": convID,
-	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
+	session.SendCallSignal(l.svcCtx, callerID, targetID, roomID, convID, call_models.SignalInvite, map[string]interface{}{
+		"callerId":       callerID,
+		"callType":       callType,
+		"callMode":       callMode,
+		"callerUserInfo": callerUserInfo,
+		"timestamp":      session.CallTimestamp(),
+	})
 }

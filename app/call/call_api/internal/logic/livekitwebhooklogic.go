@@ -20,10 +20,13 @@
 package logic
 
 import (
-	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
-	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 	"context"
 	"encoding/json"
+	"errors"
+	"time"
+
+	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
+	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/logic/session"
 	"github.com/beaver-im/beaver-server-call/app/call/call_api/internal/svc"
@@ -33,13 +36,20 @@ import (
 	"github.com/livekit/protocol/livekit"
 )
 
+const (
+	// LiveKit 官方 webhook JWT 有效期 5 分钟；事件时间窗口与之对齐，拒绝过期/未来事件重放。
+	webhookToleranceSec = 300
+	// 幂等键保留 10 分钟，覆盖 LiveKit 回调重试周期。
+	webhookDedupTTL = 10 * time.Minute
+)
+
 type LiveKitWebhookLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logger *beaverlog.Logger
 }
 
-// LiveKit 服务器回调 (需在网关配置白名单)
+// LiveKit 服务器回调（handler 已用 LiveKit 官方签名校验，网关白名单放行）
 func NewLiveKitWebhookLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LiveKitWebhookLogic {
 	return &LiveKitWebhookLogic{
 		ctx:    ctx,
@@ -54,55 +64,54 @@ func (l *LiveKitWebhookLogic) LiveKitWebhook(req *types.LiveKitWebhookReq) (resp
 		l.logger.Error(model.LogMsg{Text: "解析 Webhook 事件失败", Data: map[string]interface{}{"err": err.Error()}})
 		return nil, err
 	}
+	if event.Room == nil {
+		return &types.LiveKitWebhookRes{}, nil
+	}
+	// 时间戳窗口 + Redis 幂等：拒绝重放与重复回调；Redis 异常即 fail-closed，让 LiveKit 重试。
+	if event.Id == "" {
+		return nil, errors.New("webhook缺少事件ID")
+	}
+	now := time.Now().Unix()
+	if delta := now - event.CreatedAt; delta > webhookToleranceSec || delta < -webhookToleranceSec {
+		return nil, errors.New("webhook事件超出有效时间窗口")
+	}
+	dedupKey := "call:webhook:" + event.Room.Name + ":" + event.Id
+	set := l.svcCtx.Redis.SetNX(dedupKey, 1, webhookDedupTTL)
+	if err := set.Err(); err != nil {
+		l.logger.Error(model.LogMsg{Text: "写入webhook幂等键失败", Data: map[string]interface{}{"eventId": event.Id, "err": err.Error()}})
+		return nil, err
+	}
+	if !set.Val() {
+		return &types.LiveKitWebhookRes{}, nil
+	}
 
 	roomID := event.Room.Name
-	l.logger.Info(model.LogMsg{
-		Text: "收到LiveKit回调",
-		Data: map[string]interface{}{
-			"event":  event.Event,
-			"roomId": roomID,
-		},
-	})
+	sess, sErr := session.Get(l.ctx, l.svcCtx, roomID)
+	if sErr != nil {
+		return &types.LiveKitWebhookRes{}, nil
+	}
+	if call_models.IsTerminal(call_models.SessionStatus(sess.Status)) {
+		// 终态会话的迟到回调直接忽略，避免覆盖终态或产生无意义错误日志。
+		return &types.LiveKitWebhookRes{}, nil
+	}
 
 	switch event.Event {
 	case "participant_joined":
 		if event.Participant != nil {
-			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, event.Room.Name, event.Participant.Identity, int32(call_models.ParticipantStatusJoined)); err != nil {
+			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, roomID, event.Participant.Identity, int32(call_models.ParticipantStatusJoined)); err != nil {
 				l.logger.Error(model.LogMsg{Text: "更新参与者状态(加入)失败", Data: map[string]interface{}{"roomId": roomID, "userId": event.Participant.Identity, "err": err.Error()}})
 			}
 		}
 	case "participant_left":
 		if event.Participant != nil {
-			// 1. 更新当前人状态为已挂断/离开
-			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, event.Room.Name, event.Participant.Identity, int32(call_models.ParticipantStatusLeft)); err != nil {
+			if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, roomID, event.Participant.Identity, int32(call_models.ParticipantStatusLeft)); err != nil {
 				l.logger.Error(model.LogMsg{Text: "更新参与者状态(离开)失败", Data: map[string]interface{}{"roomId": roomID, "userId": event.Participant.Identity, "err": err.Error()}})
 			}
-
-			// 2. 检查房间是否已经没有“加入中”的活跃成员了 (掉线或主动退出)
-			if snapshot, pErr := session.Participants(l.ctx, l.svcCtx, roomID); pErr == nil {
-				activeCount := 0
-				for _, p := range snapshot {
-					if p.Status == int32(call_models.ParticipantStatusJoined) {
-						activeCount++
-					}
-				}
-				// 3. 如果活跃人数归零，说明大家都离开或掉线了，提前自动结束通话
-				if activeCount == 0 {
-					l.logger.Info(model.LogMsg{
-						Text: "通话房间无活跃成员",
-						Data: map[string]interface{}{"roomId": roomID},
-					})
-					_ = session.Finalize(l.ctx, l.svcCtx, roomID, 0, int32(call_models.SessionStatusEnded))
-				}
-			}
+			// 房间已无活跃（振铃中/已接听）成员时自然结单；时长由 Finalize 按 start_time 自算。
+			session.Reconcile(l.ctx, l.svcCtx, sess)
 		}
 	case "room_finished":
-		var duration int32
-		if event.Room != nil {
-			duration = int32(event.CreatedAt - event.Room.CreationTime)
-		}
-
-		_ = session.Finalize(l.ctx, l.svcCtx, roomID, duration, int32(call_models.SessionStatusEnded))
+		_ = session.Finalize(l.ctx, l.svcCtx, roomID, call_models.SessionStatusEnded)
 	}
 
 	return &types.LiveKitWebhookRes{}, nil

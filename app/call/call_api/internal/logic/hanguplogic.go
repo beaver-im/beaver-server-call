@@ -21,11 +21,7 @@ package logic
 
 import (
 	"context"
-	"errors"
 
-	mqwsconst "github.com/beaver-im/beaver-server-call/common/const/mqwsconst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsCommandConst"
-	"github.com/beaver-im/beaver-server-call/common/wsEnum/wsTypeConst"
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
 
@@ -51,59 +47,75 @@ func NewHangupLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HangupLogi
 }
 
 func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRes, err error) {
-	// 1. 获取会话信息
-	sess, err := session.Get(l.ctx, l.svcCtx, req.RoomID)
+	sess, err := session.Load(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
-		return nil, errors.New("通话会话不存在")
+		return nil, err
+	}
+	if call_models.IsTerminal(call_models.SessionStatus(sess.Status)) {
+		return &types.HangupCallRes{}, nil // 终态幂等
+	}
+	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+		return nil, err
 	}
 
-	// 2. 根据通话类型决定状态和信令
-	status := int32(5) // 默认挂断 (Left)
-	signalType := call_models.SignalHangup
-
-	if sess.CallType == 2 {
-		// 群聊：统一视为拒绝/退出，不结束会话
-		status = 3 // 拒绝 (Rejected)
-		signalType = call_models.SignalReject
+	st, err := session.State(l.ctx, l.svcCtx, req.RoomID)
+	if err != nil {
+		return nil, err
 	}
+	cur := st.ByUser[req.UserID]
 
-	// 3. 更新当前参与者状态
-	_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, status)
+	switch {
+	case cur == call_models.ParticipantStatusCalling:
+		// 振铃中挂断 = 拒绝接听
+		if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, int32(call_models.ParticipantStatusRejected)); err != nil {
+			return nil, err
+		}
+		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
+			call_models.SignalReject, nil)
+		// 未接通且所有受邀者均已拒绝/超时 → 整场拒接结单。
+		if !sess.Started {
+			if after, sErr := session.State(l.ctx, l.svcCtx, req.RoomID); sErr == nil {
+				allDeclined := true
+				for uid, ps := range after.ByUser {
+					if uid != sess.CallerID && (ps == call_models.ParticipantStatusCalling || ps == call_models.ParticipantStatusJoined) {
+						allDeclined = false
+						break
+					}
+				}
+				if allDeclined {
+					_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, call_models.SessionStatusRejected)
+				}
+			}
+		}
 
-	// 4. 判断是否需要结束整个会话 (私聊或发起者主动挂断)
-	if sess.CallType == 1 || req.UserID == sess.CallerID {
-		_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, 0, 3)
-	}
+	case cur == call_models.ParticipantStatusJoined && req.UserID == sess.CallerID && !sess.Started:
+		// 主叫在无人接听前挂断 = 取消呼叫，被叫停止振铃。
+		_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, int32(call_models.ParticipantStatusLeft))
+		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
+			call_models.SignalCancel, nil)
+		_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, call_models.SessionStatusCanceled)
 
-	// 5. [核心修复] 发送信令告知所有人 (包括自己的其他设备同步)
-	for _, pid := range sess.ParticipantIDs {
-		go l.sendSignal(req.UserID, pid, req.RoomID, sess.ConversationID, signalType)
+	case cur == call_models.ParticipantStatusJoined:
+		// 已接通后挂断：私聊结束整场；群聊只退出自己，无人剩余时才结单。
+		if err = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, int32(call_models.ParticipantStatusLeft)); err != nil {
+			return nil, err
+		}
+		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
+			call_models.SignalHangup, nil)
+		if sess.CallType == 1 {
+			_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, call_models.SessionStatusEnded)
+		} else {
+			session.Reconcile(l.ctx, l.svcCtx, sess)
+		}
+
+	default:
+		// 已拒绝/超时/离开：幂等返回成功。
+		return &types.HangupCallRes{}, nil
 	}
 
 	l.logger.Info(model.LogMsg{
 		Text: "通话挂断成功",
-		Data: map[string]interface{}{
-			"roomId": req.RoomID,
-			"userId": req.UserID,
-			"status": status,
-		},
+		Data: map[string]interface{}{"roomId": req.RoomID, "userId": req.UserID, "status": cur},
 	})
-
 	return &types.HangupCallRes{}, nil
-}
-
-func (l *HangupLogic) sendSignal(hanguperID, targetID, roomID, convID, signalType string) {
-	payload := map[string]interface{}{
-		"command":  wsCommandConst.CALL,
-		"type":     wsTypeConst.CallReceive,
-		"senderId": hanguperID,
-		"targetId": targetID,
-		"body": map[string]interface{}{
-			"type":   signalType,
-			"userId": hanguperID,
-			"roomId": roomID,
-		},
-		"conversationId": convID,
-	}
-	l.svcCtx.RocketMQ.SendMessage(l.ctx, mqwsconst.TopicRealtimeSync, payload)
 }

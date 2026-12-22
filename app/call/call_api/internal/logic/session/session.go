@@ -46,7 +46,9 @@ type Session struct {
 	RoomID         string
 	CallerID       string
 	CallType       int32
+	CallMode       int32
 	Status         int32
+	Started        bool // start_time 非空，即至少有过一名受邀者接听
 	ParticipantIDs []string
 	ConversationID string
 }
@@ -57,6 +59,7 @@ type CreateParams struct {
 	CallerID       string
 	TargetID       string // 私聊为对方ID，群聊为群ID
 	CallType       int32  // 1-私聊 2-群聊
+	CallMode       int32  // 1-语音 2-视频
 	ConversationID string
 }
 
@@ -72,6 +75,7 @@ func Create(ctx context.Context, svcCtx *svc.ServiceContext, p CreateParams) ([]
 			RoomID:         p.RoomID,
 			CallerID:       p.CallerID,
 			CallType:       int8(p.CallType),
+			CallMode:       int8(p.CallMode),
 			ConversationID: p.ConversationID,
 			Status:         call_models.SessionStatusCalling,
 		}
@@ -149,7 +153,9 @@ func Get(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (*Sessi
 		RoomID:         row.RoomID,
 		CallerID:       row.CallerID,
 		CallType:       int32(row.CallType),
+		CallMode:       int32(row.CallMode),
 		Status:         int32(row.Status),
+		Started:        row.StartTime != nil,
 		ParticipantIDs: participantIDs,
 		ConversationID: row.ConversationID,
 	}, nil

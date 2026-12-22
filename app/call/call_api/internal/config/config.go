@@ -36,10 +36,16 @@ type Config struct {
 		DB       int
 	}
 	LiveKit struct {
-		Host      string
+		Host      string // 服务端内网地址（运维/文档用，不返回客户端）
+		PublicUrl string // 客户端可达的 LiveKit 地址（wss://...），下发给客户端
 		ApiKey    string
 		ApiSecret string
 	}
+	Call struct {
+		RingTimeoutSec  int // 振铃超时秒数，默认 30
+		MaxParticipants int // 单场通话人数上限，默认 9
+		TokenTTLSec     int // LiveKit Token 有效期秒数，默认 3600
+	} `json:",optional"`
 	RocketMQ struct {
 		Addr      string
 		AccessKey string `json:",optional"`

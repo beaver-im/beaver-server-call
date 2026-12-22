@@ -46,6 +46,14 @@ func NewGetParticipantsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *G
 }
 
 func (l *GetParticipantsLogic) GetParticipants(req *types.GetCallParticipantsReq) (resp *types.GetCallParticipantsRes, err error) {
+	sess, err := session.Load(l.ctx, l.svcCtx, req.RoomID)
+	if err != nil {
+		return nil, err
+	}
+	if err = session.AssertCallParticipant(l.ctx, sess, req.UserID); err != nil {
+		return nil, err
+	}
+
 	rpcResp, err := session.Participants(l.ctx, l.svcCtx, req.RoomID)
 	if err != nil {
 		l.logger.Error(model.LogMsg{
@@ -54,15 +62,9 @@ func (l *GetParticipantsLogic) GetParticipants(req *types.GetCallParticipantsReq
 		})
 		return nil, err
 	}
-	participants := make([]types.Participant, 0)
+	participants := make([]types.Participant, 0, len(rpcResp))
 	for _, p := range rpcResp {
-		participants = append(participants, types.Participant{
-			UserID: p.UserID,
-			Status: p.Status,
-		})
+		participants = append(participants, types.Participant{UserID: p.UserID, Status: p.Status})
 	}
-
-	return &types.GetCallParticipantsRes{
-		Participants: participants,
-	}, nil
+	return &types.GetCallParticipantsRes{Participants: participants}, nil
 }
