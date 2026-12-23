@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -54,6 +54,9 @@ func NewStartCallLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StartCa
 
 func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCallRes, err error) {
 	convID := req.ConversationId
+	if req.CallMode != 1 && req.CallMode != 2 {
+		return nil, errors.New("无效的通话模式")
+	}
 	// 1. 会话类型与 CallType 必须一致，禁止用私聊会话发起群聊通话或反之。
 	if conversation.GetConversationType(convID) != int(req.CallType) {
 		return nil, errors.New("通话类型与会话类型不匹配")
@@ -65,20 +68,30 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 	if _, ok := members[req.UserID]; !ok {
 		return nil, errors.New("非会话成员，无法发起通话")
 	}
+	// 同一会话只允许一场进行中的通话，避免群聊重复开房或私聊残留并发房间。
+	if activeRoomID, active, err := session.ActiveByConversation(l.ctx, l.svcCtx, convID); err != nil {
+		return nil, err
+	} else if active {
+		l.logger.Info(model.LogMsg{
+			Text: "会话已有进行中的通话，拒绝重复发起",
+			Data: map[string]interface{}{"conversationId": convID, "activeRoomId": activeRoomID, "userId": req.UserID},
+		})
+		return nil, errors.New("当前会话已有进行中的通话")
+	}
+	// 发起人忙线校验对所有通话类型生效（含群聊），禁止同时参与多场通话。
+	busy, _, err := session.UserStatus(l.ctx, l.svcCtx, req.UserID, "")
+	if err != nil {
+		return nil, err
+	}
+	if busy {
+		return nil, errors.New("您正在通话中")
+	}
 	targetID := conversation.GetTargetIDByConversation(convID, req.UserID)
 	if req.CallType == 1 {
 		if _, ok := members[targetID]; !ok || targetID == req.UserID {
 			return nil, errors.New("私聊目标无效")
 		}
-		// 忙线检测：主叫与被叫任一方已在通话中，拒绝新呼叫（对标企微"对方正忙"）。
-		// 查询失败即拒绝（fail-closed），不允许 DB 异常时绕过忙线校验。
-		busy, _, err := session.UserStatus(l.ctx, l.svcCtx, req.UserID, "")
-		if err != nil {
-			return nil, err
-		}
-		if busy {
-			return nil, errors.New("您正在通话中")
-		}
+		// 被叫忙线检测：查询失败即拒绝（fail-closed）。
 		busy, _, err = session.UserStatus(l.ctx, l.svcCtx, targetID, "")
 		if err != nil {
 			return nil, err
@@ -102,12 +115,16 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 		return nil, err
 	}
 
-	// 3. 生成令牌并同步投递"进行中"锚点消息（供后续状态补丁关联）。
+	// 3. 先落锚点消息再发令牌/振铃：锚点失败则整场取消，避免会话永久停留在「进行中」。
+	if err = l.sendInitialCallMessage(req.UserID, convID, roomID, req.CallType, req.CallMode); err != nil {
+		_ = session.Finalize(l.ctx, l.svcCtx, roomID, call_models.SessionStatusCanceled)
+		return nil, errors.New("发起通话失败，请稍后重试")
+	}
 	token, err := session.GenerateLiveKitToken(l.svcCtx, req.UserID, roomID)
 	if err != nil {
+		_ = session.Finalize(l.ctx, l.svcCtx, roomID, call_models.SessionStatusCanceled)
 		return nil, err
 	}
-	l.sendInitialCallMessage(req.UserID, convID, roomID, req.CallType, req.CallMode)
 
 	// 4. 私聊：推来电振铃并启动超时兜底。
 	if req.CallType == 1 {
@@ -134,7 +151,7 @@ func (l *StartCallLogic) StartCall(req *types.StartCallReq) (resp *types.StartCa
 	}, nil
 }
 
-func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID string, callType, callMode int8) {
+func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID string, callType, callMode int8) error {
 	_, err := server.SendMsg(context.Background(), nil, &servertype.SendMsgReq{
 		UserID:         callerID,
 		ConversationID: convID,
@@ -155,6 +172,7 @@ func (l *StartCallLogic) sendInitialCallMessage(callerID, convID, roomID string,
 			Data: map[string]interface{}{"roomId": roomID, "convId": convID, "err": err.Error()},
 		})
 	}
+	return err
 }
 
 func (l *StartCallLogic) sendInviteSignals(callerID, targetID, convID, roomID string, callType, callMode int8) {

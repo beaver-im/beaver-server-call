@@ -2,7 +2,7 @@
 
 > 开发与 AI 协作请先读 [中文工程手册](docs/README.md) 与 [AGENTS.md](AGENTS.md)：`.api` 是 HTTP 契约事实源，先改 `app/call/call_api/api/*.api`，再用本仓 `template/` 生成 handler/routes/types。
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.4-blue.svg)](VERSION)
 [![Go](https://img.shields.io/badge/go-1.26.8-blue.svg)](https://golang.org/)
 [![Go-Zero](https://img.shields.io/badge/Go--Zero-v1.7.4-green.svg)](https://github.com/zeromicro/go-zero)
@@ -137,7 +137,7 @@ goctl api go -api call_api.api -dir . --home ../../template
 
 ## 开源协议与免责声明
 
-本项目基于 [MIT](LICENSE) 协议开源，详见 [LICENSE](LICENSE)。
+本项目基于 [Apache-2.0](LICENSE) 协议开源，详见 [LICENSE](LICENSE)。
 
 - 闭源自用商用、二次开源均可免费，但须保留根目录 `LICENSE` 与源码版权注释，上线前端须保留「基于 海狸 IM (Beaver IM)」署名
 - 闭源交付第三方、去掉署名或对外 SaaS 收费运营请采购商业授权

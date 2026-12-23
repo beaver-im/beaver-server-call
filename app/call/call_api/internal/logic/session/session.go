@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -25,6 +25,7 @@ package session
 
 import (
 	"context"
+	"errors"
 
 	beaverlog "github.com/beaver-im/beaver-server-call/utils/beaverlog"
 	"github.com/beaver-im/beaver-server-call/utils/beaverlog/model"
@@ -159,6 +160,24 @@ func Get(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (*Sessi
 		ParticipantIDs: participantIDs,
 		ConversationID: row.ConversationID,
 	}, nil
+}
+
+// ActiveByConversation 查询会话是否已有进行中的通话。
+func ActiveByConversation(ctx context.Context, svcCtx *svc.ServiceContext, conversationID string) (string, bool, error) {
+	var row call_models.CallSession
+	err := svcCtx.DB.Where("conversation_id = ? AND status = ?", conversationID, call_models.SessionStatusCalling).
+		First(&row).Error
+	if err == nil {
+		return row.RoomID, true, nil
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", false, nil
+	}
+	beaverlog.New("active_by_conversation", ctx).Error(model.LogMsg{
+		Text: "查询会话进行中通话失败",
+		Data: map[string]any{"conversationId": conversationID, "err": err.Error()},
+	})
+	return "", false, err
 }
 
 // Participants 取房间参与者列表及状态。

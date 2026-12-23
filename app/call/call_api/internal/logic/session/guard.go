@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -52,18 +52,86 @@ func Load(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (*Sess
 		return nil, err
 	}
 	if len(timedOut) > 0 {
-		// 超时：广播给全部参与者（被叫停止振铃、主叫收起呼叫界面并显示未接听）。
-		BroadcastCallSignal(svcCtx, "", sess.ParticipantIDs, roomID, sess.ConversationID, call_models.SignalCancel, nil)
+		notifyTimeout(ctx, svcCtx, sess, timedOut)
 		Reconcile(ctx, svcCtx, sess)
+		ScheduleNextRingTimeout(ctx, svcCtx, roomID)
+		// 超时可能已触发 Finalize，返回最新会话，避免调用方拿着调用中状态继续接听/发令牌。
+		if fresh, freshErr := Get(ctx, svcCtx, roomID); freshErr == nil {
+			sess = fresh
+		}
 	}
 	return sess, nil
 }
 
-// Reconcile 在无活跃（振铃中/已接听）参与者时结束会话。
-// 从未接通的记未接听，已接通的记正常结束；终态由 Finalize 幂等保证。
+// notifyTimeout 按会话类型分发振铃超时事件：
+// 私聊：整场未接听，广播 CANCEL 让双方收起界面，随后 Reconcile 结单为未接听。
+// 群聊：只通知超时者本人收起来电窗，以及已接听成员更新该成员状态，不关闭整场通话。
+func notifyTimeout(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session, timedOut []string) {
+	if sess.CallType == 1 {
+		BroadcastCallSignal(svcCtx, "", sess.ParticipantIDs, sess.RoomID, sess.ConversationID,
+			call_models.SignalCancel, map[string]interface{}{"callType": sess.CallType})
+		return
+	}
+	st, err := State(ctx, svcCtx, sess.RoomID)
+	if err != nil {
+		return
+	}
+	joined := make([]string, 0)
+	for uid, ps := range st.ByUser {
+		if ps == call_models.ParticipantStatusJoined {
+			joined = append(joined, uid)
+		}
+	}
+	for _, timedOutID := range timedOut {
+		extra := map[string]interface{}{
+			"userId":   timedOutID,
+			"status":   int32(call_models.ParticipantStatusTimeout),
+			"callType": sess.CallType,
+			"callMode": sess.CallMode,
+		}
+		SendCallSignal(svcCtx, "", timedOutID, sess.RoomID, sess.ConversationID, call_models.SignalTimeout, extra)
+		for _, uid := range joined {
+			if uid == timedOutID {
+				continue
+			}
+			SendCallSignal(svcCtx, "", uid, sess.RoomID, sess.ConversationID, call_models.SignalTimeout, extra)
+		}
+	}
+}
+
+// Reconcile 在会话已不可能继续时结束会话。
+// 私聊：被叫未接/拒绝/离开或主叫离开即结束，不能因为主叫始终是 joined 而漏结单。
+// 群聊：只要仍有振铃中/已接听成员就继续；全部退出后正常结束，从未接通记未接听。
 func Reconcile(ctx context.Context, svcCtx *svc.ServiceContext, sess *Session) {
 	st, err := State(ctx, svcCtx, sess.RoomID)
-	if err != nil || st.Calling > 0 || st.Joined > 0 {
+	if err != nil {
+		return
+	}
+	if sess.CallType == 1 {
+		callerStatus := st.ByUser[sess.CallerID]
+		if sess.Started {
+			_ = Finalize(ctx, svcCtx, sess.RoomID, call_models.SessionStatusEnded)
+			return
+		}
+		// 未接通阶段：主叫仍在等待且被叫仍振铃时继续等待。
+		if st.Calling > 0 && callerStatus == call_models.ParticipantStatusJoined {
+			return
+		}
+		status := call_models.SessionStatusMissed
+		if callerStatus != call_models.ParticipantStatusJoined {
+			status = call_models.SessionStatusCanceled
+		} else {
+			for uid, ps := range st.ByUser {
+				if uid != sess.CallerID && ps == call_models.ParticipantStatusRejected {
+					status = call_models.SessionStatusRejected
+					break
+				}
+			}
+		}
+		_ = Finalize(ctx, svcCtx, sess.RoomID, status)
+		return
+	}
+	if st.Calling > 0 || st.Joined > 0 {
 		return
 	}
 	status := call_models.SessionStatusEnded

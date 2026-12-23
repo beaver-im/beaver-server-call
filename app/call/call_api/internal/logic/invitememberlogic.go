@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -112,7 +112,7 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 				"callerUserInfo": callerUserInfo,
 				"timestamp":      session.CallTimestamp(),
 			})
-		// 通知房间内其他人：有成员正在被呼叫（不重复推给受邀者本人）。
+		// 通知房间内其他已入会成员：该成员正在被呼叫（不触发来电弹窗）。
 		others := make([]string, 0, len(sess.ParticipantIDs))
 		for _, pid := range sess.ParticipantIDs {
 			if pid != targetID {
@@ -120,9 +120,11 @@ func (l *InviteMemberLogic) InviteMember(req *types.InviteCallMemberReq) (resp *
 			}
 		}
 		session.BroadcastCallSignal(l.svcCtx, req.UserID, others, req.RoomID, sess.ConversationID,
-			call_models.SignalInvite, map[string]interface{}{
-				"userId": targetID,
-				"status": int32(call_models.ParticipantStatusCalling),
+			call_models.SignalMemberInvited, map[string]interface{}{
+				"userId":   targetID,
+				"status":   int32(call_models.ParticipantStatusCalling),
+				"callType": sess.CallType,
+				"callMode": sess.CallMode,
 			})
 	}
 	if len(invited) > 0 {

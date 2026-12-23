@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -71,9 +71,9 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 			return nil, err
 		}
 		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
-			call_models.SignalReject, nil)
-		// 未接通且所有受邀者均已拒绝/超时 → 整场拒接结单。
-		if !sess.Started {
+			call_models.SignalReject, map[string]interface{}{"callType": sess.CallType, "callMode": sess.CallMode})
+		// 私聊未接通且被叫拒绝/超时 → 整场拒接结单；群聊只要有主叫在通话中，其他受邀者拒绝不结束整场。
+		if !sess.Started && sess.CallType == 1 {
 			if after, sErr := session.State(l.ctx, l.svcCtx, req.RoomID); sErr == nil {
 				allDeclined := true
 				for uid, ps := range after.ByUser {
@@ -92,7 +92,7 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 		// 主叫在无人接听前挂断 = 取消呼叫，被叫停止振铃。
 		_ = session.UpdateParticipantStatus(l.ctx, l.svcCtx, req.RoomID, req.UserID, int32(call_models.ParticipantStatusLeft))
 		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
-			call_models.SignalCancel, nil)
+			call_models.SignalCancel, map[string]interface{}{"callType": sess.CallType, "callMode": sess.CallMode})
 		_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, call_models.SessionStatusCanceled)
 
 	case cur == call_models.ParticipantStatusJoined:
@@ -101,7 +101,7 @@ func (l *HangupLogic) Hangup(req *types.HangupCallReq) (resp *types.HangupCallRe
 			return nil, err
 		}
 		session.BroadcastCallSignal(l.svcCtx, req.UserID, sess.ParticipantIDs, req.RoomID, sess.ConversationID,
-			call_models.SignalHangup, nil)
+			call_models.SignalHangup, map[string]interface{}{"callType": sess.CallType, "callMode": sess.CallMode})
 		if sess.CallType == 1 {
 			_ = session.Finalize(l.ctx, l.svcCtx, req.RoomID, call_models.SessionStatusEnded)
 		} else {

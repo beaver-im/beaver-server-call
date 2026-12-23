@@ -1,18 +1,18 @@
 /*
  * Copyright (c) 2024-2026 Beaver IM Team
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Apache-2.0
  * Project: beaver-server
  * https://github.com/beaver-im/beaver-server
  *
  * 中文：
  * 本文件为海狸 IM（Beaver IM）开源项目源代码。
- * 版权所有 © 2024-2026 Beaver IM Team，基于 MIT 协议授权。
+ * 版权所有 © 2024-2026 Beaver IM Team，基于 Apache-2.0 协议授权。
  * 禁止删除、篡改或替换本文件头部版权与许可声明。
  * 使用与商业授权说明：https://beaver-im.github.io/beaver-docs/community/license.html
  *
  * English:
  * This file is part of the Beaver IM open-source project.
- * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the MIT License.
+ * Copyright (c) 2024-2026 Beaver IM Team. Licensed under the Apache License, Version 2.0.
  * Do not remove, alter, or replace this copyright and license header.
  * Usage & commercial licensing: https://beaver-im.github.io/beaver-docs/community/license.html
  */
@@ -67,16 +67,45 @@ func State(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) (Part
 	return st, nil
 }
 
-// StartRingTimeout 把房间写入 Redis 延迟队列，到期由各实例幂等消费；
-// 进程重启不丢定时任务，也不再依赖进程内 time.AfterFunc。
+// StartRingTimeout 把房间最早到期的振铃时间写入 Redis 延迟队列，到期由各实例幂等消费；
+// 同一房间多次邀请（不同 created_at）时保留更早的到期时间，处理完再由 ScheduleNextRingTimeout 续排。
 func StartRingTimeout(svcCtx *svc.ServiceContext, roomID string) {
-	deadline := time.Now().Add(time.Duration(svcCtx.Config.Call.RingTimeoutSec) * time.Second)
+	deadline := time.Now().Add(time.Duration(svcCtx.Config.Call.RingTimeoutSec) * time.Second).UnixMilli()
+	if existing, err := svcCtx.Redis.ZScore(RingTimeoutZSetKey, roomID).Result(); err == nil && int64(existing) <= deadline {
+		return
+	}
 	if err := svcCtx.Redis.ZAdd(RingTimeoutZSetKey, redis.Z{
-		Score:  float64(deadline.UnixMilli()),
+		Score:  float64(deadline),
 		Member: roomID,
 	}).Err(); err != nil {
 		beaverlog.New("schedule_ring_timeout", context.Background()).Error(model.LogMsg{
 			Text: "写入振铃超时队列失败",
+			Data: map[string]any{"roomId": roomID, "err": err.Error()},
+		})
+	}
+}
+
+// ScheduleNextRingTimeout 按房间内仍处于振铃中最早的 created_at 续排下一次超时；无振铃成员则移除队列项。
+func ScheduleNextRingTimeout(ctx context.Context, svcCtx *svc.ServiceContext, roomID string) {
+	var sess call_models.CallSession
+	if err := svcCtx.DB.Where("room_id = ?", roomID).First(&sess).Error; err != nil || call_models.IsTerminal(sess.Status) {
+		_, _ = svcCtx.Redis.ZRem(RingTimeoutZSetKey, roomID).Result()
+		return
+	}
+	var earliest call_models.CallParticipant
+	err := svcCtx.DB.Where("room_id = ? AND status = ?", roomID, call_models.ParticipantStatusCalling).
+		Order("created_at ASC").First(&earliest).Error
+	if err != nil {
+		_, _ = svcCtx.Redis.ZRem(RingTimeoutZSetKey, roomID).Result()
+		return
+	}
+	deadline := time.Time(earliest.CreatedAt).Add(time.Duration(svcCtx.Config.Call.RingTimeoutSec) * time.Second).UnixMilli()
+	if err := svcCtx.Redis.ZAdd(RingTimeoutZSetKey, redis.Z{
+		Score:  float64(deadline),
+		Member: roomID,
+	}).Err(); err != nil {
+		beaverlog.New("schedule_ring_timeout", ctx).Error(model.LogMsg{
+			Text: "续排振铃超时队列失败",
 			Data: map[string]any{"roomId": roomID, "err": err.Error()},
 		})
 	}
@@ -115,7 +144,9 @@ func processRingTimeouts(ctx context.Context, svcCtx *svc.ServiceContext) {
 				Score:  float64(time.Now().Add(5 * time.Second).UnixMilli()),
 				Member: roomID,
 			}).Err()
+			continue
 		}
+		ScheduleNextRingTimeout(ctx, svcCtx, roomID)
 	}
 }
 
